@@ -236,6 +236,7 @@ switches:
   exhibitions: "Expositions avec publication et votes"
   tours: "Visites guidées des expositions"
   protection-check: "Demander aux plugins de protection avant un changement"
+  rankings: "Classements gallery:votes et gallery:paintings pour les tableaux et les placeholders (nécessite Vystorm Core 0.67.0)"
   tutorial: "Tutoriel dans le menu principal (redémarrage nécessaire)"
 placeholder:
   album_found: "Motifs découverts par le joueur"
@@ -269,5 +270,13 @@ switch-names:
   exhibitions: "Expositions"
   tours: "Visites guidées"
   protection-check: "Respect des plugins de protection"
+  rankings: "Classements"
   tutorial: "Tutoriel"
 config-broken: "<red>{file} n'a pas été rechargé : erreur YAML à {problem}. Le fichier n'a pas été modifié ; les derniers réglages valides restent actifs."
+rankings:
+  votes:
+    label: "Votes d'exposition"
+    description: "Votes reçus par les expositions publiées d'un joueur"
+  paintings:
+    label: "Tableaux exposés"
+    description: "Tableaux montrés dans les expositions publiées d'un joueur"

@@ -236,6 +236,7 @@ switches:
   exhibitions: "Выставки с публикацией и голосами"
   tours: "Экскурсии по выставкам"
   protection-check: "Спрашивать плагины защиты перед сменой"
+  rankings: "Рейтинги gallery:votes и gallery:paintings для досок и плейсхолдеров (нужен Vystorm Core 0.67.0)"
   tutorial: "Обучение в главном меню (нужен перезапуск)"
 placeholder:
   album_found: "Мотивы, открытые игроком"
@@ -269,5 +270,13 @@ switch-names:
   exhibitions: "Выставки"
   tours: "Экскурсии"
   protection-check: "Учёт плагинов защиты"
+  rankings: "Рейтинги"
   tutorial: "Обучение"
 config-broken: "<red>{file} не перезагружен: ошибка YAML в {problem}. Файл не изменён; действуют последние рабочие настройки."
+rankings:
+  votes:
+    label: "Голоса за выставки"
+    description: "Голоса за опубликованные выставки игрока"
+  paintings:
+    label: "Картины на выставках"
+    description: "Картины в опубликованных выставках игрока"

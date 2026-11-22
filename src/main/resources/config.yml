@@ -54,6 +54,13 @@ undo:
 protection-check:
   enabled: true
 
+# Rankings for Vystorm Boards and placeholders: gallery:votes (votes a player's published exhibitions received) and
+# gallery:paintings (paintings shown in them). Offline players are included; hidden exhibitions never count and no
+# title or position is shown. Needs Vystorm Core 0.67.0 or newer; with an older Core nothing is offered and the rest
+# of the plugin works as before. Off (or exhibitions.enabled off): the rankings are not offered.
+rankings:
+  enabled: true
+
 # Hanging a new painting starts scroll mode right away, so the player picks the motif on the spot.
 select-on-place: true
 

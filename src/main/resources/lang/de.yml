@@ -242,6 +242,7 @@ switches:
   exhibitions: "Ausstellungen mit Veröffentlichung und Stimmen"
   tours: "Führungen durch Ausstellungen"
   protection-check: "Schutz-Plugins vor einer Änderung fragen"
+  rankings: "Ranglisten gallery:votes und gallery:paintings für Tafeln und Platzhalter (braucht Vystorm Core 0.67.0)"
   tutorial: "Tutorial im Hauptmenü (braucht einen Neustart)"
 placeholder:
   album_found: "Motive, die der Spieler entdeckt hat"
@@ -275,5 +276,13 @@ switch-names:
   exhibitions: "Ausstellungen"
   tours: "Führungen"
   protection-check: "Schutz-Plugins beachten"
+  rankings: "Ranglisten"
   tutorial: "Tutorial"
 config-broken: "<red>{file} wurde nicht neu geladen: YAML-Fehler bei {problem}. Die Datei bleibt unverändert; die letzten funktionierenden Einstellungen bleiben aktiv."
+rankings:
+  votes:
+    label: "Ausstellungsstimmen"
+    description: "Stimmen für die veröffentlichten Ausstellungen eines Spielers"
+  paintings:
+    label: "Ausgestellte Gemälde"
+    description: "Gemälde in den veröffentlichten Ausstellungen eines Spielers"

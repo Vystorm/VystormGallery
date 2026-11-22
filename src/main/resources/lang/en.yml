@@ -242,6 +242,7 @@ switches:
   exhibitions: "Exhibitions with publishing and votes"
   tours: "Guided tours through exhibitions"
   protection-check: "Ask protection plugins before a change"
+  rankings: "Rankings gallery:votes and gallery:paintings for boards and placeholders (needs Vystorm Core 0.67.0)"
   tutorial: "Tutorial in the main menu (needs a restart)"
 placeholder:
   album_found: "Motifs the player discovered"
@@ -275,5 +276,13 @@ switch-names:
   exhibitions: "Exhibitions"
   tours: "Guided tours"
   protection-check: "Respect protection plugins"
+  rankings: "Rankings"
   tutorial: "Tutorial"
 config-broken: "<red>{file} was not reloaded: YAML error at {problem}. The file was left unchanged; the last working settings stay in use."
+rankings:
+  votes:
+    label: "Exhibition votes"
+    description: "Votes a player's published exhibitions received"
+  paintings:
+    label: "Paintings on show"
+    description: "Paintings shown in a player's published exhibitions"

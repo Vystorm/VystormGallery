@@ -242,6 +242,7 @@ switches:
   exhibitions: "可发布和投票的展览"
   tours: "展览导览"
   protection-check: "更改前询问保护插件"
+  rankings: "用于看板和占位符的排行榜 gallery:votes 和 gallery:paintings（需要 Vystorm Core 0.67.0）"
   tutorial: "主菜单中的教程（需要重启）"
 placeholder:
   album_found: "玩家发现的图案数"
@@ -275,5 +276,13 @@ switch-names:
   exhibitions: "展览"
   tours: "导览"
   protection-check: "遵守保护插件"
+  rankings: "排行榜"
   tutorial: "教程"
 config-broken: "<red>{file} 未重新加载：YAML 错误位于 {problem}。文件保持不变，继续使用上次有效的设置。"
+rankings:
+  votes:
+    label: "展览得票"
+    description: "玩家已公开展览获得的票数"
+  paintings:
+    label: "展出的画作"
+    description: "玩家已公开展览中展出的画作数"

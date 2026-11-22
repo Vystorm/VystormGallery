@@ -41,6 +41,8 @@ enum Feature {
     EXHIBITIONS("exhibitions.enabled"),
     TOURS("tours.enabled"),
     PROTECTION_CHECK("protection-check.enabled"),
+    /** The rankings gallery:votes and gallery:paintings in Core's placeholders (1.20.0; needs Core 0.67.0 and exhibitions). */
+    RANKINGS("rankings.enabled"),
     /** Read once when the plugin starts. */
     TUTORIAL("tutorial.enabled");
 

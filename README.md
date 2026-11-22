@@ -72,7 +72,7 @@ Use `/vgallery playlist first` or `/vgallery playlist last` to move the currentl
 
 ## Switches
 
-Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `tutorial.enabled`. A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
+Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`. A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
 
 ## Placeholders
 
@@ -116,6 +116,25 @@ Use `/vgallery exhibitions` or the Core menu to create named exhibitions, add pa
 Visitors can browse published exhibitions and toggle their single vote. Owners cannot vote for their own exhibition. Changing the paintings resets its votes; removing its last painting makes it private. Hiding an exhibition immediately blocks votes from already-open menus. Unloaded or removed paintings show their saved information without loading chunks.
 
 Metadata and votes persist atomically in `exhibitions.yml`. Limits: 10 exhibitions per player and 60 paintings each by default (`exhibitions.max-per-owner` and `exhibitions.max-paintings` in `config.yml`, 1 to 1000; a lower value only stops new ones), 64 characters for titles and 240 for descriptions. Invalid files are retained with editing disabled. All new messages are available in all seven bundled languages.
+
+### Exhibition rankings (1.20.0)
+
+With Vystorm Core 0.67.0 or newer the plugin offers two rankings from `exhibitions.yml` (offline players included; hidden exhibitions never count, no titles or positions are shown):
+
+| Source id | Counts |
+| --- | --- |
+| `gallery:votes` | Votes a player's published exhibitions received |
+| `gallery:paintings` | Paintings shown in a player's published exhibitions |
+
+Vystorm Boards 1.21.0 or newer shows them on a board; put a text element above as heading:
+
+```yaml
+elements:
+  - {type: text, text: "<gold>Favourite exhibitions", x: 16, y: 12, size: 22}
+  - {type: top, source: "gallery:votes", x: 16, y: 48, width: 480, rows: 10, highlight: true}
+```
+
+Placeholders, with `<key>` = `votes` or `paintings` and `<n>` = 1 to 100: `%vystorm_gallery_top_<key>_<n>_name%`, `%vystorm_gallery_top_<key>_<n>_value%` (formatted in the viewer's language; `_raw` for the plain number), `%vystorm_gallery_rank_<key>%` and `%vystorm_gallery_value_<key>%` for the viewer (`-` if none). Short form in Vystorm texts: `{gallery:top_votes:1:name}`, `{gallery:rank_paintings}`. `/vadmin placeholders rankings` lists them. Switch: `rankings.enabled` (also off while `exhibitions.enabled` is off). With an older Core the plugin offers no rankings and works as before.
 
 ## License
 

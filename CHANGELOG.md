@@ -1,3 +1,10 @@
+## 1.20.0 — 2026-11-22
+
+- Two new rankings from the painting exhibitions: `gallery:votes`, the players whose published exhibitions received the most votes, and `gallery:paintings`, the players who show the most paintings in their published exhibitions. Vystorm Boards shows them on a board with `{type: top, source: "gallery:votes", rows: 10}`, and the same values are placeholders, for example `%vystorm_gallery_top_votes_1_name%` and `%vystorm_gallery_rank_paintings%`. They are counted from what `exhibitions.yml` already holds, so players who are offline are listed from the first start. Hidden exhibitions never count, and no title or position is shown.
+- The rankings need Vystorm Core 0.67.0 or newer, and Vystorm Boards 1.21.0 or newer to show them on a board. The plugin itself still runs with Vystorm Core 0.66.0 or newer; with an older Core it offers no rankings and everything else works as before.
+- New switch `rankings.enabled`, on by default and listed in `/vadmin features` as "Rankings" in seven languages. Off, or with `exhibitions.enabled` or `gallery.enabled` off, the rankings are not offered; the change applies at once without a restart.
+- The file format of `exhibitions.yml` is unchanged.
+
 ## 1.19.1 — 2026-11-20
 
 - New values `exhibitions.max-per-owner` (default 10) and `exhibitions.max-paintings` (default 60), each 1 to 1000: a building team can now put more than 60 paintings into one exhibition once the server raises the value. The defaults are the old fixed limits, and the keys are added to your existing `config.yml` with their comments.

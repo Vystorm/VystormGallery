@@ -148,7 +148,60 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         declareSwitches(core.settings().config(), this, lang);
         try { registerPlaceholders(core.placeholders()); }
         catch (RuntimeException failure) { getLogger().log(java.util.logging.Level.WARNING, "Placeholders not registered", failure); }
+        // names of the exhibition owners for the rankings, looked up once here so the rankings never read a player file
+        for (ExhibitionStore.Exhibition exhibition : exhibitionStore.all()) ownerNames.computeIfAbsent(exhibition.owner(), GalleryPlugin::lookUpName);
+        rankingsReady = true;
+        applyRankings();
         registerCommands();
+    }
+
+    // ---- rankings gallery:votes and gallery:paintings (1.20.0, Core 0.67.0) ----
+
+    /** Last known names of exhibition owners: filled once at the start, then from online players and when they leave. */
+    private final Map<UUID, String> ownerNames = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Set once the placeholders are registered at start; reloads before that do not offer rankings yet. */
+    private boolean rankingsReady, rankingsRefused;
+
+    private static String lookUpName(UUID id) {
+        String name = org.bukkit.Bukkit.getOfflinePlayer(id).getName();
+        return name == null ? id.toString().substring(0, 8) : name;
+    }
+
+    /** The name shown in the rankings: an online player's current name, else the remembered one; never reads a player file. */
+    String rankingName(UUID id) {
+        Player online = org.bukkit.Bukkit.getPlayer(id);
+        if (online != null) { ownerNames.put(id, online.getName()); return online.getName(); }
+        return ownerNames.getOrDefault(id, id.toString().substring(0, 8));
+    }
+
+    /** Offers or removes the rankings after the switches were read; nothing at all on a Core older than 0.67.0. */
+    void applyRankings() {
+        if (core == null) return;
+        Throwable refused = rankings(CoreApi.has("placeholder-rankings"), this, core::placeholders,
+                on(Feature.RANKINGS) && on(Feature.EXHIBITIONS), () -> exhibitionStore == null ? List.of() : exhibitionStore.all(),
+                this::rankingName, key -> lang == null ? key : lang.ref(key));
+        if (refused != null && !rankingsRefused) {
+            rankingsRefused = true;
+            java.util.logging.Logger log = getLogger();
+            if (log != null) log.warning("Rankings not offered: " + refused);
+        }
+    }
+
+    /**
+     * Declares (or removes) the rankings when Core has rankings. The class naming Core's ranking types is only loaded
+     * inside this check. Returns the refusal (logged once by the caller), null when it worked or there was nothing to do.
+     */
+    static Throwable rankings(boolean coreHasRankings, org.bukkit.plugin.Plugin plugin,
+                              java.util.function.Supplier<Vystorm.vystorm_core._advancedMethods.placeholderHandler.PlaceholderInterface> registry,
+                              boolean on, java.util.function.Supplier<java.util.Collection<ExhibitionStore.Exhibition>> exhibitions,
+                              java.util.function.Function<UUID, String> names, java.util.function.UnaryOperator<String> ref) {
+        if (!coreHasRankings) return null;
+        try {
+            GalleryRankings.apply(plugin, registry.get(), on, exhibitions, names, ref);
+            return null;
+        } catch (RuntimeException | LinkageError refused) {
+            return refused;
+        }
     }
 
     /** The tutorial in /vmenu unless tutorial.enabled is false; read once, because Core lists tutorials when a plugin starts. */
@@ -234,6 +287,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
                 getConfig().getInt("exhibitions.max-paintings", ExhibitionStore.DEFAULT_PAINTINGS));
         if (!on(Feature.SCROLL)) sessions.clear();
         if (tours != null && !tours.enabled()) tours.endAll();
+        if (rankingsReady) applyRankings();   // rankings.enabled, exhibitions.enabled and gallery.enabled apply without a restart
         // help and tab completion ask the switches live; only send online players their command list again
         if (before != null && !before.equals(switches)) {
             try { core.command().refresh(); }
@@ -325,6 +379,10 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (galleryPanels != null) galleryPanels.forget(event.getPlayer().getUniqueId());
         sessions.remove(event.getPlayer().getUniqueId());
         undo.forget(event.getPlayer().getUniqueId());
+        // the rankings keep showing an exhibition owner who leaves under the name they had (memory only, nothing is saved)
+        UUID id = event.getPlayer().getUniqueId();
+        if (ownerNames != null && exhibitionStore != null && exhibitionStore.all().stream().anyMatch(e -> e.owner().equals(id)))
+            ownerNames.put(id, event.getPlayer().getName());
     }
 
     /**
