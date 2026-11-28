@@ -132,3 +132,41 @@ album:
 # Tutorial in the Vystorm Core main menu (/vmenu -> Tutorials). Needs a server restart to apply.
 tutorial:
   enabled: true
+
+# Painting in game: players paint their own pictures on maps. "New artwork" in the My artworks menu (/vgallery
+# artworks, Vystorm Core main menu) gives a blank canvas map and a paintbrush. Hang the canvas in an item frame (any
+# frame, wall, floor or ceiling), hold the brush, look at the canvas and hold the right mouse button to paint; a left
+# click paints one dot. Sneak + right-click opens the tools and the 244 map colours, sneak + mouse wheel changes the
+# tool. Only the artist paints on an artwork; everyone sees it. Pictures are stored in artworks/<id>.png and
+# artworks.yml in this folder. Off: nobody paints and the menus are gone; hung artworks keep showing their picture.
+painting:
+  enabled: true
+  # Artworks per player (1 to 100000). Players with vystormgallery.paint.unlimited have no limit. A lower value only
+  # stops new artworks.
+  max-per-player: 5
+  # Artworks on the whole server (1 to 100000).
+  max-total: 2000
+  # New and changed artworks show only to their artist and to staff (vystormgallery.paint.moderate) until staff
+  # approve them in the review list (/vgallery artworks review). Others see a striped canvas meanwhile.
+  require-approval: false
+  # Only the artist and staff take an artwork out of its frame, turn it or break its frame; explosions and mobs
+  # leave it hanging. When the wall goes, the frame drops without the map (the artist gets another in My artworks).
+  protect-frames: true
+  reports:
+    # /vgallery report [reason] while looking at an artwork; staff see the reports first in the review list.
+    enabled: true
+  screen-editor:
+    # A paint screen (canvas and colours in a Vystorm Screen) for players whose client can show maps in screens
+    # (Paper or Purpur with Vystorm Core's screen pack, clients below 26.3). Everyone else paints on the easel.
+    enabled: true
+  easel:
+    # How far a painter may stand from the canvas, in blocks (2 to 8).
+    reach: 5
+    # A held right mouse button repeats every 4 ticks; the stroke ends after this many ticks without a repeat (5 to 20).
+    hold-ticks: 6
+    # The painter's own picture is sent at most every this many ticks while painting (1 to 20). Everyone else gets
+    # the changed part with the normal map updates of item frames (every 10 ticks).
+    preview-ticks: 2
+  # Unsaved strokes are written at the latest after this many seconds of painting (5 to 600), and always when
+  # painting stops, the painter leaves or the server stops.
+  autosave-seconds: 30

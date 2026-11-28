@@ -81,7 +81,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     /** Whether a feature (and gallery.enabled) is on; static so menus and mocked plugins in tests read the real field. */
     static boolean enabled(GalleryPlugin plugin, Feature feature) {
         Feature.Switches current = plugin == null ? null : plugin.switches;
-        return current == null || current.on(feature);
+        return current == null ? feature.defaultOn : current.on(feature);
     }
 
     private boolean on(Feature feature) { return enabled(this, feature); }
@@ -126,9 +126,11 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         lock = new PaintingLock(this, core.compat().platform());
         slideshow = new Slideshow(this, core.compat().platform());
         playlist = new SlideshowPlaylist(this);
+        paint = new PaintFeature(this, core, lang);
         load();
         getServer().getPluginManager().registerEvents(this, this);
         getServer().getPluginManager().registerEvents(new MotifMenu.Clicks(this, core.compat()), this);
+        getServer().getPluginManager().registerEvents(new PlaylistMenu.Clicks(this, core.compat()), this);
         getServer().getPluginManager().registerEvents(exhibitions, this);
         getServer().getPluginManager().registerEvents(tours, this);
         try {
@@ -139,6 +141,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
                 Vystorm.vystorm_core._uiMethods.menu.MenuCategory.COMMUNITY.group(), lang.ref("exhibitions.description"));
         getServer().getPluginManager().registerEvents(slideshow, this);
         handleSharedEvents(core.priority().stages());
+        enablePainting();
         tasks = core.tasks().of(this, "gallery-sessions");
         tasks.timer(10L, 10L, this::tick);
         slideshow.scan();
@@ -153,6 +156,24 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         rankingsReady = true;
         applyRankings();
         registerCommands();
+    }
+
+    // ---- painting in game (1.22.0) ----
+
+    private PaintFeature paint;
+
+    PaintFeature paint() { return paint; }
+
+    /** Artwork store, easel, menus (panels where Core offers them, else chests and a /vmenu entry) and the screen editor. */
+    private void enablePainting() {
+        paint.enable(core.priority().stages());
+        try { paint.panels = PaintPanels.register(this, core, paint); }
+        catch (RuntimeException failure) { getLogger().fine("Paint panels unavailable; using chest menus: " + failure); }
+        if (paint.panels == null) core.gui().registerMenu(this, "artworks", lang.ref("paint.menu-mine"), Material.FILLED_MAP,
+                p -> on(Feature.PAINTING) && p.hasPermission(PaintFeature.PAINT), p -> paint.menus.mine(p, 0),
+                Vystorm.vystorm_core._uiMethods.menu.MenuCategory.COMMUNITY.group(), lang.ref("paint.menu-description"));
+        try { paint.screen = new PaintScreen(this, core, paint); }
+        catch (RuntimeException | LinkageError failure) { getLogger().fine("Screen editor unavailable: " + failure); }
     }
 
     // ---- rankings gallery:votes and gallery:paintings (1.20.0, Core 0.67.0) ----
@@ -236,6 +257,11 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (paint != null) {
+            if (paint.screen != null) paint.screen.closeAll();
+            if (paint.panels != null) paint.panels.close();
+            paint.disable();
+        }
         if (galleryPanels != null) { galleryPanels.close(); galleryPanels = null; }
         if (tours != null) tours.close();
         sessions.clear();
@@ -283,6 +309,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         lock.switches(on(Feature.LOCK), on(Feature.LOCK_BREAK), on(Feature.LOCK_EXPLOSIONS));
         slideshow.load(getConfig().getConfigurationSection("slideshow"));
         slideshow.enabled(on(Feature.SLIDESHOW));
+        if (paint != null) paint.load(getConfig());
         if (exhibitionStore != null) exhibitionStore.limits(getConfig().getInt("exhibitions.max-per-owner", ExhibitionStore.DEFAULT_PER_OWNER),
                 getConfig().getInt("exhibitions.max-paintings", ExhibitionStore.DEFAULT_PAINTINGS));
         if (!on(Feature.SCROLL)) sessions.clear();
@@ -440,6 +467,11 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private void random(Player player) {
         Painting painting = lookedAt(player);
         if (painting == null) { lang.send(player, "look-at-painting"); return; }
+        random(player, painting);
+    }
+
+    /** {@code /vgallery random} on this painting; the motif menu's Random button runs it too (1.21.0). */
+    void random(Player player, Painting painting) {
         if (!lock.check(player, painting)) return;
         List<Cycle.Variant> list = new ArrayList<>(Cycle.candidates(all(), variant(painting.getArt()), mode, excluded));
         java.util.Collections.shuffle(list);
@@ -527,6 +559,11 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
                     seconds > 0 ? "menu-slideshow-on" : "menu-slideshow-off", seconds > 0 ? "menu-slideshow-on-lore" : "menu-slideshow-off-lore",
                     "time", Cycle.duration(seconds > 0 ? seconds : slideshow.defaultSeconds()), "next", Cycle.duration(slideshow.nextInterval(seconds)))));
         }
+        // 1.21.0: the playlist, random and undo commands as buttons of the same menu
+        if (playlistsAvailable(player)) controls.add(new MotifMenu.Control("playlist", MotifMenu.button(core.compat().platform(), lang, player, Material.WRITABLE_BOOK,
+                "menu-playlist", "menu-playlist-lore", "count", Integer.toString(playlist.read(painting).size()))));
+        controls.add(new MotifMenu.Control("random", MotifMenu.button(core.compat().platform(), lang, player, Material.ENDER_EYE, "menu-random", "menu-random-lore")));
+        if (undoAvailable()) controls.add(new MotifMenu.Control("undo", MotifMenu.button(core.compat().platform(), lang, player, Material.RECOVERY_COMPASS, "menu-undo", "menu-undo-lore")));
         return controls;
     }
 
@@ -535,9 +572,52 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         Entity entity = core.compat().platform().getEntity(player.getWorld(), paintingId);
         if (!(entity instanceof Painting painting) || !painting.isValid()) { player.closeInventory(); return; }
         if (painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { player.closeInventory(); lang.send(player, "ended"); return; }
-        if (id.equals("lock")) lock.toggle(player, painting);
-        else slideshow.click(player, painting, right);
+        switch (id) {
+            case "random", "undo" -> {
+                player.closeInventory();
+                if (id.equals("random")) random(player, painting); else if (undoAvailable()) undo(player, painting);
+                return;
+            }
+            case "playlist" -> {
+                tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, 0, false); });
+                return;
+            }
+            case "lock" -> lock.toggle(player, painting);
+            default -> slideshow.click(player, painting, right);
+        }
         tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openMenu(player, painting, page); });
+    }
+
+    /** The playlist chest of the motif menu (1.21.0); without playlists it closes with the command's answer. */
+    void openPlaylistChest(Player player, Painting painting, int page, boolean confirmClear) {
+        if (!playlistsAvailable(player)) {
+            player.closeInventory();
+            if (!on(Feature.PLAYLISTS)) lang.send(player, "feature-off");
+            else lang.send(player, slideshowEnabled() ? "denied" : "feature-needs", "switch", Feature.SLIDESHOW.path, "name", lang.plain(player, Feature.SLIDESHOW.label()));
+            return;
+        }
+        player.openInventory(PlaylistMenu.build(core.compat().platform(), lang, player, painting.getUniqueId(), playlist.read(painting),
+                variant(painting.getArt()).key(), arts(), page, confirmClear));
+    }
+
+    /** A click in the playlist chest: entry and button actions run the playlist code of the command, then it reopens. */
+    void playlistClick(Player player, UUID paintingId, String action, String motif, int page) {
+        Entity entity = core.compat().platform().getEntity(player.getWorld(), paintingId);
+        if (!(entity instanceof Painting painting) || !painting.isValid()) { player.closeInventory(); return; }
+        if (painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { player.closeInventory(); lang.send(player, "ended"); return; }
+        switch (action) {
+            case "back" -> { openMenu(player, painting, -1); return; }
+            case "previous" -> page--;
+            case "next" -> page++;
+            case "ask-clear" -> { openPlaylistChest(player, painting, page, true); return; }
+            case "cancel" -> { }
+            default -> {
+                if (!playlistsAvailable(player)) { openPlaylistChest(player, painting, page, false); return; }
+                SlideshowPlaylist.Outcome outcome = playlist.change(player, painting, action, motif);
+                if (outcome.key() != null) lang.send(player, outcome.key(), outcome.placeholders());
+            }
+        }
+        if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, page, false);
     }
 
     /**
@@ -596,8 +676,22 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private void undoCommand(Player player) {
         Painting painting = lookedAt(player);
         if (painting == null) { lang.send(player, "look-at-painting"); return; }
+        undo(player, painting);
+    }
+
+    /** {@code /vgallery undo} on this painting; the motif menu's Undo button runs it too (1.21.0). */
+    void undo(Player player, Painting painting) {
         if (undo.restore(this, player, painting)) sessions.remove(player.getUniqueId());
     }
+
+    SlideshowPlaylist playlist() { return playlist; }
+
+    /** Whether the playlist part of the motif menu is offered: the command's switches and permission. */
+    boolean playlistsAvailable(Player player) {
+        return on(Feature.PLAYLISTS) && slideshowEnabled() && player.hasPermission("vystormgallery.slideshow");
+    }
+
+    boolean undoAvailable() { return on(Feature.UNDO); }
 
     boolean offered(Painting painting, Art art) {
         org.bukkit.NamespacedKey key = ((org.bukkit.Keyed) art).getKey();
@@ -862,6 +956,12 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
                         .sub("last", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "last")))
                         .sub("clear", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "clear")))
                         .sub("list", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "list"))))
+                // 1.22.0: painting in game; without an action the My artworks menu, the actions also from the console
+                .sub("artworks", s -> gate(s, p, Feature.PAINTING).arg(Arg.greedy("action").optional()
+                                .suggests((ctx, prefix) -> PaintCommands.suggest(p == null ? null : p.paint, ctx.sender(), prefix)))
+                        .executes(ctx -> { if (!p.off(ctx.sender(), Feature.GALLERY, Feature.PAINTING)) PaintCommands.run(p.paint, ctx.sender(), ctx.get("action")); }))
+                .sub("report", s -> gate(s, p, Feature.PAINT_REPORTS).playerOnly().arg(Arg.greedy("reason").optional())
+                        .executes(ctx -> { if (!p.off(ctx.player(), Feature.GALLERY, Feature.PAINTING, Feature.PAINT_REPORTS)) p.paint.report(ctx.player(), ctx.get("reason")); }))
                 .sub("reload", s -> s.permission("vystormgallery.admin").executes(ctx -> p.handle(ctx.sender(), ctx.label(), "reload")))
                 .build();
     }

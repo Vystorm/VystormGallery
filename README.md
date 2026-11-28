@@ -53,18 +53,40 @@ Uses `vystormgallery.use` and `vystormgallery.slideshow` and the existing `slide
 
 Use `/vgallery playlist first` or `/vgallery playlist last` to move the currently displayed motif to the beginning or end of its saved playlist. Other motifs keep their order. Missing motifs are not added, the displayed painting stays unchanged, and existing locks and region protection still apply. German: `/gemaelde motivliste anfang` or `ende`; Chinese: `/画廊 播放列表 置顶` or `置底`. Random playback still uses the configured shuffle behavior.
 
+Since 1.21.0 the motif menu has the same tools without typing: its Playlist tab lists the saved order with Move first, Move last and Remove for each entry, plus Add this motif and Clear list (asks first). Random and Undo are buttons at the bottom of the menu. Players without Vystorm Screens get the same parts in the chest menu: the book button opens the playlist chest (left-click an entry: move first, right-click: move last, shift-click: remove).
+
+## Painting in game (1.22.0)
+
+Paint your own pictures on maps and hang them in item frames.
+
+- **Start:** open My artworks (`/vgallery artworks` or the Vystorm Core main menu) and click New artwork. You get a blank canvas map and a paintbrush (a feather). Hang the map in any item frame: wall, floor or ceiling, normal or glow frame, any rotation.
+- **Paint:** hold the brush, look at your canvas (up to `painting.easel.reach` blocks) and hold the right mouse button. The stroke follows where you look; a left click paints one dot. Your own view updates every 2 ticks, everyone else sees the changed part with the normal item frame map updates (every 10 ticks).
+- **Tools and colours:** sneak + right click opens the paint tools: pencil 1 px, brush 3 px and 7 px, eraser, fill, line, rectangle, pick colour, mirror mode, undo, redo and clear (asks first). Sneak + mouse wheel steps through the tools. All 244 colours a map can show, grouped by hue (on Vystorm Screens as exactly coloured swatches; in the chest as dyed leather with the colour code in the name), plus your recent colours. The action bar shows tool and colour. Sneak + left click undoes; undo keeps 50 steps.
+- **Only the artist paints** on an artwork; everyone else just sees it. The clicks of a painting artist never turn the frame or take the map out. With `painting.protect-frames` only the artist and staff take an artwork out of its frame, turn it or break its frame; explosions and mobs leave it hanging, and when the wall goes the frame drops without the map.
+- **Copies:** every map of an artwork shows the same picture. Get another map from My artworks. Other players may copy the map in a crafting table, crafter or cartography table only when the artist allows copies; locking and zooming an artwork map are always refused.
+- **Paint screen:** players whose game can show maps inside Vystorm Screens (Paper or Purpur with Core's screen pack, clients below 26.3) also get a paint screen with canvas and colours side by side (click or hold right to paint). Everyone else paints on the easel.
+- **Moderation:** `/vgallery report [reason]` while looking at an artwork. Staff (`vystormgallery.paint.moderate`) see reported artworks first in the review list (`/vgallery artworks review`) and can preview, hide (others see a striped canvas), lock, approve, delete (the picture is moved to `artworks/deleted`) and ban a player from painting with a reason. Every staff action writes one line to the console. With `painting.require-approval: true` new and changed artworks show only to their artist and staff until approved.
+- **Limits:** `painting.max-per-player` (5) and `painting.max-total` (2000); `vystormgallery.paint.unlimited` has no per-player limit.
+- **Storage:** `artworks.yml` (names, artists, flags, reports, bans) and one indexed PNG per artwork in `artworks/` (the map colours stored exactly, 1 to 18 KB each, viewable in any image viewer). Files are written atomically; a damaged file is kept aside instead of being overwritten.
+- Console and automation: `/vgallery artworks [new NAME | brush | tools | list]`, staff: `review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans` (ID: the first characters of the artwork id).
+
 ## Commands and permissions
 
 | | |
 |---|---|
-| `/vgallery [menu]` | motif menu for the painting you look at, with lock and slideshow buttons |
+| `/vgallery [menu]` | motif menu for the painting you look at, with lock, slideshow, playlist, random and undo buttons |
 | `/vgallery undo` | undo your last manual motif change on the painting you look at (`vystormgallery.use`) |
 | `/vgallery random` | random fitting motif |
 | `/vgallery <motif>` | hang a motif by name, e.g. `skull_and_roses` (tab completes) |
 | `/vgallery lock` | lock or unlock the painting you look at (`vystormgallery.lock`) |
 | `/vgallery slideshow [seconds\|off]` | start, change or stop a slideshow; `30`, `30s`, `5m`, `1h` (`vystormgallery.slideshow`) |
 | `/vgallery playlist [add\|remove\|first\|last\|clear\|list]` | manage the looked-at painting's saved slideshow motifs; add/remove use its current motif (`vystormgallery.slideshow`) |
+| `/vgallery artworks [action]` | My artworks menu; actions see "Painting in game" (`vystormgallery.paint`; staff actions `vystormgallery.paint.moderate`) |
+| `/vgallery report [reason]` | report the artwork you look at to the staff |
 | `/vgallery reload` | reload `config.yml` (`vystormgallery.admin`, op) |
+| `vystormgallery.paint` | paint own artworks, report artworks (default: everyone) |
+| `vystormgallery.paint.unlimited` | more artworks than `painting.max-per-player` (default: op) |
+| `vystormgallery.paint.moderate` | review, hide, lock, approve and delete artworks, painting bans (default: op) |
 | `vystormgallery.use` | change paintings (default: everyone) |
 | `vystormgallery.lock` | lock paintings (default: everyone) |
 | `vystormgallery.slideshow` | slideshow paintings and manage their playlists (default: everyone) |
@@ -72,7 +94,7 @@ Use `/vgallery playlist first` or `/vgallery playlist last` to move the currentl
 
 ## Switches
 
-Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`. A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
+Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`, `painting.enabled`, `painting.screen-editor.enabled`, `painting.protect-frames`, `painting.reports.enabled` and `painting.require-approval` (the only one off by default). A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
 
 ## Placeholders
 

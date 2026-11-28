@@ -59,7 +59,7 @@ class SwitchesTest {
         YamlConfiguration config = YamlConfiguration.loadConfiguration(new File("src/main/resources/config.yml"));
         for (Feature feature : Feature.values()) {
             assertTrue(config.isBoolean(feature.path), feature.path);
-            assertTrue(config.getBoolean(feature.path), feature.path);
+            assertEquals(feature.defaultOn, config.getBoolean(feature.path), feature.path); // only painting.require-approval ships off
             String parent = feature.path.contains(".") ? feature.path.substring(0, feature.path.lastIndexOf('.')) : feature.path;
             assertFalse(config.getComments(feature.path).isEmpty() && config.getComments(parent).isEmpty(), "comment for " + feature.path);
         }
@@ -77,7 +77,7 @@ class SwitchesTest {
 
     @Test void givenAConfigFrom1_17_whenRead_thenEveryFeatureStaysOn() {
         YamlConfiguration old = YamlConfiguration.loadConfiguration(new File("src/test/resources/config-1.17.yml"));
-        assertEquals(Set.of(), Feature.Switches.read(old).off());
+        assertEquals(Set.of(Feature.PAINT_APPROVAL), Feature.Switches.read(old).off(), "everything on, painting approval at its default (off)");
         assertEquals(Cycle.Mode.FIT, GalleryPlugin.mode(old.getString("mode"), Feature.Switches.read(old)));
     }
 
@@ -95,7 +95,7 @@ class SwitchesTest {
 
         YamlConfiguration merged = YamlConfiguration.loadConfiguration(data.resolve("config.yml").toFile());
         for (Feature feature : Feature.values()) assertTrue(merged.isBoolean(feature.path), feature.path);
-        assertEquals(Set.of(Feature.BRUSH), Feature.Switches.read(merged).off(), "an existing value is never changed");
+        assertEquals(Set.of(Feature.BRUSH, Feature.PAINT_APPROVAL), Feature.Switches.read(merged).off(), "an existing value is never changed");
         assertTrue(Files.readString(data.resolve("config.yml")).contains("The whole plugin"), "comments come along");
     }
 

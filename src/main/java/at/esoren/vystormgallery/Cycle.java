@@ -106,9 +106,12 @@ public final class Cycle {
 
     /**
      * Slot of button {@code i} of {@code controls}: the last slots of a single page, or around the middle of the
-     * bottom row between the page arrows (45 and 53) when paged.
+     * bottom row between the page arrows (45 and 53) when paged; five or more buttons sit side by side from slot 46.
      */
-    public static int controlSlot(int i, int controls, int size, boolean paged) { return paged ? 49 - (controls - 1) + 2 * i : size - controls + i; }
+    public static int controlSlot(int i, int controls, int size, boolean paged) {
+        if (!paged) return size - controls + i;
+        return controls <= 4 ? 49 - (controls - 1) + 2 * i : 46 + i;
+    }
 
     /** Whether {@code player} may change a painting locked by {@code owner} (null: not locked). */
     public static boolean canEdit(String owner, String player, boolean bypass) { return owner == null || bypass || owner.equals(player); }

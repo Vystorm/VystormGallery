@@ -22,3 +22,12 @@ permissions:
   vystormgallery.bypass:
     description: Change, break and unlock paintings locked by others.
     default: op
+  vystormgallery.paint:
+    description: Paint own artworks on maps (easel and screen editor), report artworks.
+    default: true
+  vystormgallery.paint.unlimited:
+    description: Paint more artworks than painting.max-per-player allows.
+    default: op
+  vystormgallery.paint.moderate:
+    description: Review reported artworks, hide, lock, approve and delete them, ban players from painting.
+    default: op

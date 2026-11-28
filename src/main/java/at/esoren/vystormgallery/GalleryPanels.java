@@ -41,11 +41,13 @@ final class GalleryPanels {
                         Art art = GalleryPlugin.arts().get(NamespacedKey.fromString(variant.key()));
                         if (art != null) rows.add(new MotifPanel.Row(variant.key(), GalleryPlugin.title(art), variant.width() + "×" + variant.height(), favourites.contains(variant.key())));
                     }
-                    return motifs.render(ctx, new MotifPanel.Overview(painting.getUniqueId(), rows, ((Keyed) painting.getArt()).getKey().toString(),
+                    String current = ((Keyed) painting.getArt()).getKey().toString();
+                    return motifs.render(ctx, new MotifPanel.Overview(painting.getUniqueId(), rows, current,
                             plugin.favouritesEnabled(), plugin.lock().enabled() && ctx.player().hasPermission("vystormgallery.lock"),
                             plugin.lock().owner(painting) != null, plugin.lock().ownerName(painting),
                             plugin.slideshowEnabled() && ctx.player().hasPermission("vystormgallery.slideshow"), plugin.slideshow().seconds(painting),
-                            plugin.slideshow().minSeconds(), plugin.slideshow().maxSeconds(), plugin.slideshow().defaultSeconds()), motifActions);
+                            plugin.slideshow().minSeconds(), plugin.slideshow().maxSeconds(), plugin.slideshow().defaultSeconds(),
+                            plugin.playlistsAvailable(ctx.player()) ? playlist(painting, current) : null, true, plugin.undoAvailable()), motifActions);
                 }).fallback(this::motifFallback).build());
         panels.register(ExhibitionPanel.DETAIL, PanelSpec.builder(plugin.lang().ref("exhibitions.title"))
                 .access(p -> allowed(p) && GalleryPlugin.enabled(plugin, Feature.EXHIBITIONS)).render(ctx -> {
@@ -68,6 +70,18 @@ final class GalleryPanels {
                 .access(p -> allowed(p) && GalleryPlugin.enabled(plugin, Feature.EXHIBITIONS)).render(ctx -> browser.browser(ctx, store.visible(ctx.player().getUniqueId()).stream().map(GalleryPanels::entry).toList(), exhibitionActions))
                 .menu(MenuCategory.COMMUNITY, Material.PAINTING, plugin.lang().ref("exhibitions.description"))
                 .fallback(p -> exhibitions.listChest(p, browserPages.getOrDefault(p.getUniqueId(), 0))).build());
+    }
+    /** The painting's playlist in order; entries whose motif is gone (datapack removed) keep their key as title. */
+    private MotifPanel.Playlist playlist(Painting painting, String current) {
+        List<String> keys = plugin.playlist().read(painting);
+        List<MotifPanel.Row> entries = new ArrayList<>();
+        for (String key : keys) {
+            NamespacedKey parsed = NamespacedKey.fromString(key);
+            Art art = parsed == null ? null : GalleryPlugin.arts().get(parsed);
+            entries.add(art == null ? new MotifPanel.Row(key, Cycle.pretty(key), "", false)
+                    : new MotifPanel.Row(key, GalleryPlugin.title(art), PaintingCompat.access().width(art) + "×" + PaintingCompat.access().height(art), false));
+        }
+        return new MotifPanel.Playlist(entries, keys.contains(current), SlideshowPlaylist.MAX);
     }
     private static ExhibitionPanel.Entry entry(ExhibitionStore.Exhibition e) {
         return new ExhibitionPanel.Entry(e.id(), e.title(), e.description(), e.paintings().size(), e.votes().size(), e.published());
@@ -127,6 +141,21 @@ final class GalleryPanels {
             if (!allowed(p, id)) return null;
             var parsed = NamespacedKey.fromString(key); Art art = parsed == null ? null : GalleryPlugin.arts().get(parsed);
             return art != null && plugin.offered(plugin.panelPainting(p, id), art) ? art : null;
+        }
+        public Result playlist(Player p, UUID id, String action, String motif) {
+            if (!allowed(p, id) || !plugin.playlistsAvailable(p)) return denied(p);
+            SlideshowPlaylist.Outcome outcome = plugin.playlist().change(p, plugin.panelPainting(p, id), action, motif);
+            if (outcome.key() == null) return denied(p);
+            String message = plugin.lang().plain(p, outcome.key(), outcome.placeholders());
+            return outcome.changed() ? Result.ok(message) : Result.error(message);
+        }
+        public void random(Player p, UUID id) {
+            Painting painting = allowed(p, id) ? plugin.panelPainting(p, id) : null;
+            if (painting == null) plugin.lang().send(p, "denied"); else plugin.random(p, painting);
+        }
+        public void undo(Player p, UUID id) {
+            Painting painting = allowed(p, id) && plugin.undoAvailable() ? plugin.panelPainting(p, id) : null;
+            if (painting == null) plugin.lang().send(p, "denied"); else plugin.undo(p, painting);
         }
         public void choose(Player p, UUID id, String key) {
             if (offered(p, id, key) == null) { plugin.lang().send(p, "denied"); return; }

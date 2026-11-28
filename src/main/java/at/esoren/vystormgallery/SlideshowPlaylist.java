@@ -24,39 +24,59 @@ final class SlideshowPlaylist {
         return new ArrayList<>(Cycle.parseFavourites(painting.getPersistentDataContainer().get(key, PersistentDataType.STRING), MAX));
     }
 
+    /**
+     * What a playlist action said: a language key with its placeholders, {@code changed} when the stored list changed.
+     * A null key means the player was already told (the lock check sends its own message).
+     */
+    record Outcome(boolean changed, String key, Object... placeholders) {}
+
+    /** {@code /vgallery playlist <action>}: acts on the painting's current motif and answers in chat. */
     void command(Player player, Painting painting, String action) {
-        if (!plugin.slideshowEnabled()) { plugin.lang().send(player, "feature-needs", "switch", Feature.SLIDESHOW.path, "name", plugin.lang().plain(player, Feature.SLIDESHOW.label())); return; }
+        Outcome outcome = change(player, painting, action, null);
+        if (outcome.key() != null) plugin.lang().send(player, outcome.key(), outcome.placeholders());
+    }
+
+    /**
+     * The playlist logic of the command and of the motif menu (1.21.0). {@code motif} names the entry for remove,
+     * first and last (null: the painting's current motif, as the command does); add always takes the current motif.
+     */
+    Outcome change(Player player, Painting painting, String action, String motif) {
+        if (!plugin.slideshowEnabled()) return new Outcome(false, "feature-needs", "switch", Feature.SLIDESHOW.path, "name", plugin.lang().plain(player, Feature.SLIDESHOW.label()));
         if (!player.hasPermission("vystormgallery.use") || !player.hasPermission("vystormgallery.slideshow")
-                || player.getGameMode() == GameMode.SPECTATOR) { plugin.lang().send(player, "denied"); return; }
-        if (!painting.isValid() || !plugin.lock().check(player, painting)) return;
-        if (!plugin.mayInteract(player, painting)) { plugin.lang().send(player, "denied"); return; }
+                || player.getGameMode() == GameMode.SPECTATOR) return new Outcome(false, "denied");
+        if (!painting.isValid() || !plugin.lock().check(player, painting)) return new Outcome(false, null);
+        if (!plugin.mayInteract(player, painting)) return new Outcome(false, "denied");
         List<String> motifs = read(painting);
         if (action.equals("list")) {
-            if (motifs.isEmpty()) plugin.lang().send(player, "playlist-empty");
-            else plugin.lang().send(player, "playlist-list", "count", Integer.toString(motifs.size()), "motifs", String.join(", ", motifs));
-            return;
+            if (motifs.isEmpty()) return new Outcome(false, "playlist-empty");
+            return new Outcome(false, "playlist-list", "count", Integer.toString(motifs.size()), "motifs", String.join(", ", motifs));
         }
         String message;
+        Object[] placeholders = {};
         if (action.equals("clear")) { motifs.clear(); message = "playlist-cleared"; }
         else {
             String current = ((org.bukkit.Keyed) painting.getArt()).getKey().toString();
+            boolean entry = motif != null && !motif.equals(current); // a menu entry other than the current motif
+            String target = entry ? motif : current;
+            if (entry) placeholders = new Object[] {"art", Cycle.pretty(target)};
             if (action.equals("add")) {
-                if (motifs.contains(current)) { plugin.lang().send(player, "playlist-duplicate"); return; }
-                if (motifs.size() >= MAX) { plugin.lang().send(player, "playlist-full", "max", Integer.toString(MAX)); return; }
+                if (motifs.contains(current)) return new Outcome(false, "playlist-duplicate");
+                if (motifs.size() >= MAX) return new Outcome(false, "playlist-full", "max", Integer.toString(MAX));
                 motifs.add(current);
                 message = "playlist-added";
+                placeholders = new Object[] {};
             } else if (action.equals("first") || action.equals("last")) {
-                if (!motifs.remove(current)) { plugin.lang().send(player, "playlist-missing"); return; }
-                motifs.add(action.equals("first") ? 0 : motifs.size(), current);
-                message = action.equals("first") ? "playlist-first" : "playlist-last";
+                if (!motifs.remove(target)) return new Outcome(false, entry ? "playlist-entry-missing" : "playlist-missing");
+                motifs.add(action.equals("first") ? 0 : motifs.size(), target);
+                message = (entry ? "playlist-entry-" : "playlist-") + action;
             } else if (action.equals("remove")) {
-                if (!motifs.remove(current)) { plugin.lang().send(player, "playlist-missing"); return; }
-                message = "playlist-removed";
-            } else return;
+                if (!motifs.remove(target)) return new Outcome(false, entry ? "playlist-entry-missing" : "playlist-missing");
+                message = entry ? "playlist-entry-removed" : "playlist-removed";
+            } else return new Outcome(false, null);
         }
         if (motifs.isEmpty()) painting.getPersistentDataContainer().remove(key);
         else painting.getPersistentDataContainer().set(key, PersistentDataType.STRING, String.join(",", motifs));
-        plugin.lang().send(player, message);
+        return new Outcome(true, message, placeholders);
     }
 
     /** Missing, excluded and wrong-sized motifs are skipped without falling back to unrelated motifs. */

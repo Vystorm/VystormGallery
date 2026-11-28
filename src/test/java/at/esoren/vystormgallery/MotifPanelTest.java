@@ -85,6 +85,63 @@ class MotifPanelTest {
         assertNull(PanelTesting.find(doc, "apply"));
         assertTrue(doc.toString().contains("No other motif fits here."));
     }
+    private MotifPanel.Overview withPlaylist(List<MotifPanel.Row> entries, boolean currentListed) {
+        var o = overview(true);
+        return new MotifPanel.Overview(o.painting(), o.rows(), o.current(), true, true, true, "Alex", true, 30, 5, 3600, 30,
+                new MotifPanel.Playlist(entries, currentListed, SlideshowPlaylist.MAX), true, true);
+    }
+    private static final List<MotifPanel.Row> ENTRIES = List.of(
+            new MotifPanel.Row("minecraft:kebab", "Kebab", "1×1", false),
+            new MotifPanel.Row("minecraft:pool", "Pool", "2×1", false),
+            new MotifPanel.Row("minecraft:sea", "Sea", "2×1", false));
+    private JsonObject writeListed(MotifPanel.Overview o, String listed, String language) throws Exception {
+        return PanelTesting.render(MotifPanel.panel(PanelTestSupport.context(mock(Player.class), language), o, o.current(), 0,
+                mock(MotifPanel.Actions.class), (a, v) -> Result.ok(), (a, v) -> Result.ok(), listed, (a, v) -> Result.ok()));
+    }
+    private static final List<String> NEW_LABELS = List.of("playlist-first", "playlist-last", "playlist-remove", "playlist-add", "playlist-clear", "random", "undo");
+
+    @Test void givenAPlaylist_whenRendered_thenTheTabListsItInOrderWithMoveRemoveAddClearRandomAndUndo() throws Exception {
+        JsonObject doc = writeListed(withPlaylist(ENTRIES, true), "minecraft:sea", "en");
+        assertTrue(PanelTesting.ids(doc).containsAll(List.of("playlist", "playlist-stats", "playlist-first", "playlist-last", "playlist-remove",
+                "playlist-add", "playlist-clear", "random", "undo")), PanelTesting.ids(doc).toString());
+        var items = PanelTesting.find(doc, "playlist").getAsJsonArray("items");
+        assertEquals(3, items.size());
+        assertTrue(items.get(0).toString().contains("minecraft:kebab") && items.get(2).toString().contains("minecraft:sea"));
+        assertEquals("minecraft:sea", PanelTesting.find(doc, "playlist").get("selected").getAsString());
+        assertTrue(doc.toString().contains("3 / 3"));
+        // the last entry cannot move further back; the current motif is already listed
+        assertTrue(PanelTesting.find(doc, "playlist-last").get("disabled").getAsBoolean());
+        assertFalse(PanelTesting.find(doc, "playlist-first").has("disabled") && PanelTesting.find(doc, "playlist-first").get("disabled").getAsBoolean());
+        assertTrue(PanelTesting.find(doc, "playlist-add").get("disabled").getAsBoolean());
+        assertTrue(PanelTesting.find(doc, "playlist-clear").has("confirm"), PanelTesting.find(doc, "playlist-clear").toString());
+    }
+    @Test void givenAnEmptyPlaylist_whenRendered_thenOnlyAddIsActiveAndNoEntryButtonsExist() throws Exception {
+        JsonObject doc = writeListed(withPlaylist(List.of(), false), null, "en");
+        assertNull(PanelTesting.find(doc, "playlist-first"));
+        assertNull(PanelTesting.find(doc, "playlist-remove"));
+        JsonObject add = PanelTesting.find(doc, "playlist-add");
+        assertFalse(add.has("disabled") && add.get("disabled").getAsBoolean());
+        assertTrue(PanelTesting.find(doc, "playlist-clear").get("disabled").getAsBoolean());
+        assertTrue(doc.toString().contains("No playlist yet"));
+    }
+    @Test void givenNoPlaylistRandomOrUndo_whenRendered_thenTheirPartsAreAbsent() throws Exception {
+        var ids = PanelTesting.ids(write(overview(true), "minecraft:pool", 0, "en"));
+        for (String id : List.of("playlist", "playlist-add", "playlist-clear", "random", "undo")) assertFalse(ids.contains(id), id);
+    }
+    @Test void givenAllLanguages_whenThePlaylistIsRendered_thenNewLabelsAreTranslatedAndFitATile() throws Exception {
+        for (String code : PanelTestSupport.LANGUAGES) {
+            var ctx = PanelTestSupport.context(mock(Player.class), code);
+            JsonObject doc = writeListed(withPlaylist(ENTRIES, false), "minecraft:pool", code);
+            for (String id : NEW_LABELS) {
+                String label = PanelTesting.plain(PanelTesting.find(doc, id).get("label"));
+                assertEquals(ctx.text("panel." + id), label, code + " " + id);
+                assertFalse(label.isBlank(), code + " " + id);
+                assertTrue(label.length() <= 14, code + " " + id + " too long: " + label);
+            }
+            assertTrue(ctx.text("panel.playlist").length() <= 14, code);
+            assertFalse(doc.toString().contains("panel."), code);
+        }
+    }
     @Test void givenAllLanguages_whenRendered_thenLabelsAreTranslatedAndSchemaIsValid() throws Exception {
         for (String code : PanelTestSupport.LANGUAGES) {
             var ctx = PanelTestSupport.context(mock(Player.class), code);

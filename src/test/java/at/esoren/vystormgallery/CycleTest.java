@@ -94,6 +94,13 @@ class CycleTest {
         assertEquals(48, Cycle.controlSlot(0, 2, 54, true));
         assertEquals(50, Cycle.controlSlot(1, 2, 54, true));
         assertEquals(49, Cycle.controlSlot(0, 1, 54, true));
+        // 1.21.0: lock, slideshow, playlist, random and undo between the arrows of a paged menu
+        assertEquals(46, Cycle.controlSlot(0, 4, 54, true));
+        assertEquals(52, Cycle.controlSlot(3, 4, 54, true));
+        for (int i = 0; i < 5; i++) {
+            int slot = Cycle.controlSlot(i, 5, 54, true);
+            assertTrue(slot > 45 && slot < 53, "button " + i + " must not cover an arrow: " + slot);
+        }
     }
 
     @Test

@@ -61,9 +61,9 @@ class GalleryCommandsTest {
     void givenLanguages_whenCompleting_thenSubcommandsInPlayersLanguage() throws Exception {
         CommandRegistration r = registration(null);
         String[] none = {""};
-        assertEquals(List.of("exhibitions", "album", "menu", "random", "undo", "lock", "slideshow", "playlist", "help"), r.suggest(player(Locale.US), "vgallery", none));
-        assertEquals(List.of("exhibitions", "album", "menü", "zufall", "rückgängig", "sperren", "diashow", "motivliste", "hilfe"), r.suggest(player(Locale.GERMANY), "gemaelde", none));
-        assertEquals(List.of("exhibitions", "album", "菜单", "随机", "撤销", "锁定", "幻灯片", "播放列表", "帮助"), r.suggest(player(Locale.SIMPLIFIED_CHINESE), "画廊", none));
+        assertEquals(List.of("exhibitions", "album", "menu", "random", "undo", "lock", "slideshow", "playlist", "artworks", "report", "help"), r.suggest(player(Locale.US), "vgallery", none));
+        assertEquals(List.of("exhibitions", "album", "menü", "zufall", "rückgängig", "sperren", "diashow", "motivliste", "kunstwerke", "melden", "hilfe"), r.suggest(player(Locale.GERMANY), "gemaelde", none));
+        assertEquals(List.of("exhibitions", "album", "菜单", "随机", "撤销", "锁定", "幻灯片", "播放列表", "作品", "举报", "帮助"), r.suggest(player(Locale.SIMPLIFIED_CHINESE), "画廊", none));
         assertEquals(List.of("aus", "10", "30", "60", "5m"), r.suggest(player(Locale.GERMANY), "gemaelde", new String[]{"diashow", ""}));
     }
 

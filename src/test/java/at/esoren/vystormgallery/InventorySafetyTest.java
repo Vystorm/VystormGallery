@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class InventorySafetyTest {
-    @ParameterizedTest @ValueSource(strings = {"motifs", "exhibitions"})
+    @ParameterizedTest @ValueSource(strings = {"motifs", "exhibitions", "playlist"})
     void inventoryActionsRunAfterClickAndDiscardClosedOrOfflineViews(String kind) throws Exception {
         GalleryPlugin plugin = mock(GalleryPlugin.class);
         TaskGroup tasks = mock(TaskGroup.class); when(plugin.tasks()).thenReturn(tasks);
@@ -40,6 +40,16 @@ class InventorySafetyTest {
             when(inventory.getHolder()).thenReturn(holder);
             click = () -> new MotifMenu.Clicks(plugin, TestCore.api().compat()).onClick(event);
             verifyAction = () -> verify(plugin).choose(player, painting, "minecraft:kebab");
+        } else if (kind.equals("playlist")) {
+            UUID painting = UUID.randomUUID();
+            var constructor = PlaylistMenu.class.getDeclaredConstructor(UUID.class, int.class, int.class, int.class, boolean.class);
+            constructor.setAccessible(true); var holder = constructor.newInstance(painting, 0, 1, 9, false);
+            GallerySafetyTest.field(holder, "inventory", inventory);
+            var keys = PlaylistMenu.class.getDeclaredField("keys"); keys.setAccessible(true);
+            ((List<String>) keys.get(holder)).add("minecraft:kebab");
+            when(inventory.getHolder()).thenReturn(holder);
+            click = () -> new PlaylistMenu.Clicks(plugin, TestCore.api().compat()).onClick(event);
+            verifyAction = () -> verify(plugin).playlistClick(player, painting, "first", "minecraft:kebab", 0);
         } else {
             var type = Class.forName(Exhibitions.class.getName() + "$Holder");
             var constructor = type.getDeclaredConstructor(UUID.class); constructor.setAccessible(true);

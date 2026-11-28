@@ -84,6 +84,52 @@ class SlideshowPlaylistTest {
         verify(painting, never()).setArt(any(), anyBoolean());
     }
 
+    private SlideshowPlaylist.Outcome menu(String action, String entry, String current) {
+        Art art = mock(Art.class);
+        when(painting.getArt()).thenReturn(art);
+        when(art.getKey()).thenReturn(NamespacedKey.fromString(current));
+        return playlist.change(player, painting, action, entry);
+    }
+
+    @Test
+    void menuEntryActionsMoveAndRemoveTheNamedEntryNotTheCurrentMotif() {
+        command("add", "pack:first");
+        command("add", "pack:middle");
+        command("add", "pack:last");
+        var moved = menu("first", "pack:last", "pack:middle");
+        assertTrue(moved.changed());
+        assertEquals("playlist-entry-first", moved.key());
+        assertEquals(List.of("pack:last", "pack:first", "pack:middle"), playlist.read(painting));
+        assertEquals("playlist-entry-last", menu("last", "pack:last", "pack:middle").key());
+        assertEquals(List.of("pack:first", "pack:middle", "pack:last"), playlist.read(painting));
+        var removed = menu("remove", "pack:first", "pack:middle");
+        assertEquals("playlist-entry-removed", removed.key());
+        assertEquals("art", removed.placeholders()[0]);
+        assertEquals(List.of("pack:middle", "pack:last"), new SlideshowPlaylist(plugin).read(painting));
+        var stale = menu("remove", "pack:first", "pack:middle");
+        assertFalse(stale.changed());
+        assertEquals("playlist-entry-missing", stale.key());
+        // the menu entry that is the current motif answers like the command
+        assertEquals("playlist-first", menu("first", "pack:last", "pack:last").key());
+        assertEquals(List.of("pack:last", "pack:middle"), playlist.read(painting));
+        verify(plugin.lang(), never()).send(eq(player), startsWith("playlist-entry"), any(Object[].class));
+    }
+
+    @Test
+    void menuAddTakesTheCurrentMotifAndClearAndChecksMatchTheCommand() {
+        var added = menu("add", null, "pack:current");
+        assertTrue(added.changed());
+        assertEquals("playlist-added", added.key());
+        assertEquals("playlist-duplicate", menu("add", null, "pack:current").key());
+        when(plugin.lock().check(player, painting)).thenReturn(false);
+        var locked = menu("clear", null, "pack:current");
+        assertFalse(locked.changed());
+        assertNull(locked.key(), "the lock check already told the player");
+        when(plugin.lock().check(player, painting)).thenReturn(true);
+        assertEquals("playlist-cleared", menu("clear", null, "pack:current").key());
+        assertTrue(stored.isEmpty());
+    }
+
     @Test
     void reorderingMissingMotifAndProtectedPaintingCannotChangePlaylist() {
         command("add", "pack:first");

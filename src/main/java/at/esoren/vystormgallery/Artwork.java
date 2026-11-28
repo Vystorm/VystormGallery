@@ -1,0 +1,66 @@
+package at.esoren.vystormgallery;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * One player-painted picture: a 1x1 map (128x128 palette indices) shown in item frames. Metadata lives in
+ * {@code artworks.yml}, the pixels in {@code artworks/<id>.png}. Server thread only.
+ */
+final class Artwork implements EaselPen.Target {
+    /** One report by one player (a player reports an artwork at most once). */
+    record Report(UUID reporter, String reporterName, String reason, long at) {}
+
+    final UUID id;
+    final UUID artist;
+    String artistName;
+    String name;
+    final long created;
+    long changed;
+    /** The Bukkit map id showing this artwork; -1 before it has one. */
+    int mapId = -1;
+    boolean hidden, locked, copyAllowed, approved = true;
+    final Map<UUID, Report> reports = new LinkedHashMap<>();
+
+    private PaintCanvas canvas;
+    private PaintHistory history;
+    /** The picture file could not be read or kept aside: never written over during this run. */
+    boolean keepFile;
+    /** Pixels changed since the last save. */
+    boolean unsaved;
+
+    Artwork(UUID id, UUID artist, String artistName, String name, long created) {
+        this.id = id; this.artist = artist; this.artistName = artistName; this.name = name; this.created = created; this.changed = created;
+    }
+
+    /** "1x1": the size in maps (only 1x1 in this version). */
+    String size() { return "1x1"; }
+
+    boolean loaded() { return canvas != null; }
+
+    /** The pixels; the store loads them before anyone paints or a renderer draws. */
+    @Override public PaintCanvas canvas() {
+        if (canvas == null) canvas = new PaintCanvas(PaintPalette.WHITE);
+        return canvas;
+    }
+
+    void canvas(PaintCanvas loaded) { canvas = loaded; }
+
+    @Override public PaintHistory history() {
+        if (history == null) history = new PaintHistory();
+        return history;
+    }
+
+    boolean hasHistory() { return history != null; }
+
+    /** Drops undo and redo (artist left or stopped painting for a while). */
+    void forgetHistory() { history = null; }
+
+    @Override public void changed() { unsaved = true; changed = System.currentTimeMillis(); }
+
+    /** Shown to everybody (not hidden, and approved when approval is required). */
+    boolean publicFor(boolean approvalRequired) { return !hidden && (approved || !approvalRequired); }
+
+    String shortId() { return id.toString().substring(0, 8); }
+}
