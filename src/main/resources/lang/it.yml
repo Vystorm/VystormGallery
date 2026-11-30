@@ -546,3 +546,15 @@ paint:
   menu-ban: "<red>Vieta a {artist} di dipingere"
   menu-unban: "<green>Lascia dipingere di nuovo {artist}"
   menu-ban-lore: "<gray>Un giocatore bandito non può dipingere né creare opere"
+
+area-flag:
+  change-paintings: "Cambio di motivo"
+  change-paintings-desc: "Qui i giocatori non possono cambiare il motivo di un quadro."
+  painting-lock: "Blocco dei quadri"
+  painting-lock-desc: "Qui i blocchi non proteggono i quadri."
+  slideshows: "Presentazioni"
+  slideshows-desc: "Qui le presentazioni dei quadri sono in pausa."
+  paint-artworks: "Pittura su tela"
+  paint-artworks-desc: "Qui i giocatori non possono dipingere sulle tele."
+  guided-tours: "Visite guidate"
+  guided-tours-desc: "Qui i giocatori non possono iniziare una visita guidata."

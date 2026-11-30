@@ -550,3 +550,15 @@ paint:
   menu-ban: "<red>{artist} vom Malen ausschließen"
   menu-unban: "<green>{artist} wieder malen lassen"
   menu-ban-lore: "<gray>Ein gesperrter Spieler kann weder malen noch Kunstwerke anlegen"
+
+area-flag:
+  change-paintings: "Motivwechsel"
+  change-paintings-desc: "Spieler können hier das Motiv eines Gemäldes nicht ändern."
+  painting-lock: "Gemäldesperren"
+  painting-lock-desc: "Gemäldesperren bieten hier keinen Schutz."
+  slideshows: "Diashows"
+  slideshows-desc: "Diashows auf Gemälden pausieren hier."
+  paint-artworks: "Malen auf Leinwänden"
+  paint-artworks-desc: "Spieler können hier nicht auf Leinwänden malen."
+  guided-tours: "Führungen"
+  guided-tours-desc: "Spieler können hier keine Führung beginnen."

@@ -544,3 +544,15 @@ paint:
   menu-ban: "<red>Interdire de peindre à {artist}"
   menu-unban: "<green>Laisser {artist} repeindre"
   menu-ban-lore: "<gray>Un joueur banni ne peut ni peindre ni créer d'œuvres"
+
+area-flag:
+  change-paintings: "Changement de motif"
+  change-paintings-desc: "Les joueurs ne peuvent pas changer le motif d’un tableau ici."
+  painting-lock: "Verrouillage des tableaux"
+  painting-lock-desc: "Les verrous ne protègent pas les tableaux ici."
+  slideshows: "Diaporamas"
+  slideshows-desc: "Les diaporamas sont en pause ici."
+  paint-artworks: "Peinture sur toile"
+  paint-artworks-desc: "Les joueurs ne peuvent pas peindre sur des toiles ici."
+  guided-tours: "Visites guidées"
+  guided-tours-desc: "Les joueurs ne peuvent pas commencer de visite guidée ici."

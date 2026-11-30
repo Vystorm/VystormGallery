@@ -1,3 +1,7 @@
+## 1.23.0 — 2026-11-29
+
+- With Vystorm Core 0.74.0 or newer and Vystorm Protect, the Plugins section of each area's menu lets you control motif changes, painting locks, slideshow playback, canvas painting and guided tour starts. Without these integrations, Gallery works as before.
+
 ## 1.22.0 — 2026-11-27
 
 - Painting in game: players paint their own pictures on maps. My artworks (`/vgallery artworks`, also in the Vystorm Core main menu) gives a blank canvas map and a paintbrush. Hang the canvas in an item frame (wall, floor or ceiling, any rotation, glow frames too), hold the brush, look at it and hold the right mouse button: the stroke follows where you look. A left click paints one dot, sneak + left click undoes.

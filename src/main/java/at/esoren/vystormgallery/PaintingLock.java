@@ -54,7 +54,8 @@ final class PaintingLock {
 
     /** True when the lock is off, the painting is not locked, the player owns it or has the bypass permission. */
     boolean canEdit(Player player, Painting painting) {
-        return !enabled || Cycle.canEdit(owner(painting), player.getUniqueId().toString(), player.hasPermission("vystormgallery.bypass"));
+        return !enabled || Cycle.canEdit(owner(painting), player.getUniqueId().toString(), player.hasPermission("vystormgallery.bypass"))
+                || !plugin.flags.allowed(GalleryFlags.Key.PAINTING_LOCK, player, painting.getLocation());
     }
 
     /** Like {@link #canEdit}, but tells the player who locked the painting when the answer is no. */
@@ -65,22 +66,24 @@ final class PaintingLock {
     }
 
     /** Locks an unlocked painting to the player, unlocks one the player owns (or may bypass). */
-    void toggle(Player player, Painting painting) {
-        if (!enabled) { plugin.lang().send(player, "feature-off"); return; }
-        if (!player.hasPermission("vystormgallery.lock")) { plugin.lang().send(player, "denied"); return; }
-        if (!check(player, painting)) return;
+    boolean toggle(Player player, Painting painting) {
+        if (!enabled) { plugin.lang().send(player, "feature-off"); return false; }
+        if (!player.hasPermission("vystormgallery.lock")) { plugin.lang().send(player, "denied"); return false; }
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINTING_LOCK, player, painting.getLocation())) return false;
+        if (!check(player, painting)) return false;
         // Region protection applies to unlocking as well as locking.
-        if (!plugin.mayInteract(player, painting)) { plugin.lang().send(player, "denied"); return; }
+        if (!plugin.mayInteract(player, painting)) { plugin.lang().send(player, "denied"); return false; }
         PersistentDataContainer data = painting.getPersistentDataContainer();
         if (owner(painting) != null) {
             data.remove(ownerKey);
             data.remove(nameKey);
             plugin.lang().send(player, "unlocked");
-            return;
+            return true;
         }
         data.set(ownerKey, PersistentDataType.STRING, player.getUniqueId().toString());
         data.set(nameKey, PersistentDataType.STRING, player.getName());
         plugin.lang().send(player, "locked");
+        return true;
     }
 
     /**
@@ -91,13 +94,15 @@ final class PaintingLock {
     public void onBreak(HangingBreakEvent event) {
         if (!enabled || !(event.getEntity() instanceof Painting painting) || owner(painting) == null) return;
         if (event.getCause() == HangingBreakEvent.RemoveCause.EXPLOSION) {
-            if (protectExplosions) event.setCancelled(true);
+            if (protectExplosions && plugin.flags.allowed(GalleryFlags.Key.PAINTING_LOCK, painting.getLocation())) event.setCancelled(true);
             return;
         }
         if (!protectBreak || !(event instanceof HangingBreakByEntityEvent byEntity)) return;
         Entity remover = byEntity.getRemover();
         if (remover instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) remover = shooter;
-        if (remover instanceof Player player && canEdit(player, painting)) return;
+        if (remover instanceof Player player) {
+            if (canEdit(player, painting)) return;
+        } else if (!plugin.flags.allowed(GalleryFlags.Key.PAINTING_LOCK, painting.getLocation())) return;
         event.setCancelled(true);
         if (remover instanceof Player player) platform.sendActionBar(player, plugin.lang().component(player, "locked-by", "owner", ownerName(painting)));
     }

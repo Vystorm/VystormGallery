@@ -49,6 +49,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private final Map<UUID, Session> sessions = new HashMap<>();
     private final PaintingUndo undo = new PaintingUndo();
     /** The Core hub; set first thing in onEnable. */
+    GalleryFlags flags = GalleryFlags.NONE;
     private API core;
     private Lang lang;
     private TaskGroup tasks;
@@ -116,6 +117,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!PaintingCompat.access().previews()) getLogger().info("Painting previews unavailable: using ordinary painting icons and readable motif names on this server.");
         saveDefaultConfig();
         lang = core.lang().register(this);
+        flags = GalleryFlags.create(CoreApi.has("area-flags"), core, this, lang);
         registerTutorial();
         exhibitionStore = new ExhibitionStore(getDataFolder().toPath().resolve("exhibitions.yml"), getLogger(), core.data().files());
         tours = new GuidedTours(this, core.data().files(), exhibitionStore, getDataFolder().toPath().resolve("tours.yml"));
@@ -361,6 +363,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!(player.isSneaking() && sneakFlip) && !on(Feature.SCROLL)) return; // scroll-mode.enabled off: no scroll session
         if (!player.getInventory().getItemInMainHand().getType().isAir() || player.getGameMode() == GameMode.SPECTATOR) return;
         if (!player.hasPermission("vystormgallery.use")) return;
+        if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         event.setCancelled(true);
         if (!lock.check(player, painting)) return;
         Session current = sessions.get(player.getUniqueId());
@@ -395,7 +398,8 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         boolean expired = System.currentTimeMillis() - session.lastActive() > timeoutMillis;
         if (!(entity instanceof Painting painting) || expired || !eligible(player, painting) || !lock.canEdit(player, painting)
                 || !java.util.Objects.equals(painting.getLocation().getWorld(), player.getWorld())
-                || painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { sessions.remove(player.getUniqueId()); return; }
+                || painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance
+                || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) { sessions.remove(player.getUniqueId()); return; }
         event.setCancelled(true);
         sessions.put(player.getUniqueId(), new Session(session.painting(), System.currentTimeMillis()));
         flip(player, painting, direction);
@@ -423,6 +427,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         tasks.later(1L, () -> {
             if (!painting.isValid() || !player.isOnline()) return;
             discover(player, painting.getArt());
+            if (!flags.allowed(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
             int options = Cycle.candidates(all(), variant(painting.getArt()), mode, excluded).size();
             if (options <= 1) return;
             sessions.put(player.getUniqueId(), new Session(painting.getUniqueId(), System.currentTimeMillis()));
@@ -440,6 +445,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         org.bukkit.inventory.ItemStack tool = player.getInventory().getItemInMainHand();
         if (tool.getType() != org.bukkit.Material.BRUSH || !player.hasPermission("vystormgallery.use")) return;
         if (player.getGameMode() == GameMode.SPECTATOR) return;
+        if (!player.isSneaking() && !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         event.setCancelled(true);
         if (player.isSneaking()) {
             // Copying reads a painting the player may not be allowed to touch: same lock and region rules as changing it.
@@ -472,6 +478,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     /** {@code /vgallery random} on this painting; the motif menu's Random button runs it too (1.21.0). */
     void random(Player player, Painting painting) {
+        if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         if (!lock.check(player, painting)) return;
         List<Cycle.Variant> list = new ArrayList<>(Cycle.candidates(all(), variant(painting.getArt()), mode, excluded));
         java.util.Collections.shuffle(list);
@@ -681,6 +688,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     /** {@code /vgallery undo} on this painting; the motif menu's Undo button runs it too (1.21.0). */
     void undo(Player player, Painting painting) {
+        if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         if (undo.restore(this, player, painting)) sessions.remove(player.getUniqueId());
     }
 
@@ -714,6 +722,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private void pick(Player player, String name) {
         Painting painting = lookedAt(player);
         if (painting == null) { lang.send(player, "look-at-painting"); return; }
+        if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         String key = Cycle.key(name);
         boolean offered = Cycle.candidates(all(), variant(painting.getArt()), mode, excluded).stream().anyMatch(v -> v.key().equals(key));
         Art art = offered ? arts().get(org.bukkit.NamespacedKey.fromString(key)) : null;
@@ -731,6 +740,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         Art art = arts().get(org.bukkit.NamespacedKey.fromString(key));
         if (!(entity instanceof Painting painting) || !painting.isValid() || art == null) { player.closeInventory(); return; }
         if (painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { player.closeInventory(); lang.send(player, "ended"); return; }
+        if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         if (!art.equals(painting.getArt()) && !lock.check(player, painting)) return;
         if (art.equals(painting.getArt()) || apply(player, painting, art)) player.closeInventory();
         else core.compat().platform().sendActionBar(player, lang.component(player, "does-not-fit", "art", title(art)));

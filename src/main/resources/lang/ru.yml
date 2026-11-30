@@ -544,3 +544,15 @@ paint:
   menu-ban: "<red>Запретить игроку {artist} рисовать"
   menu-unban: "<green>Разрешить игроку {artist} снова рисовать"
   menu-ban-lore: "<gray>Забаненный игрок не может рисовать и создавать картины"
+
+area-flag:
+  change-paintings: "Смена сюжета"
+  change-paintings-desc: "Здесь игроки не могут менять сюжет картины."
+  painting-lock: "Блокировка картин"
+  painting-lock-desc: "Здесь блокировка не защищает картины."
+  slideshows: "Слайд-шоу"
+  slideshows-desc: "Здесь показ слайдов на картинах приостанавливается."
+  paint-artworks: "Рисование на холстах"
+  paint-artworks-desc: "Здесь игроки не могут рисовать на холстах."
+  guided-tours: "Экскурсии"
+  guided-tours-desc: "Здесь игроки не могут начинать экскурсии."

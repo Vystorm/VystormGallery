@@ -93,6 +93,21 @@ class GalleryPanelsTest {
         when(store.painting(player.getUniqueId(), id, ref, false)).thenReturn(ExhibitionStore.Result.SAVED);
         assertTrue(integration.exhibitionActions.change(player, id, "remove", ref.entity().toString()).success());
     }
+    @Test void refusedLockToggleLeavesItsNoticeToTheLockHandler() {
+        var painting = mock(Painting.class);
+        when(plugin.panelPainting(player, id)).thenReturn(painting);
+        var lock = mock(PaintingLock.class);
+        when(plugin.lock()).thenReturn(lock);
+        when(lock.enabled()).thenReturn(true);
+        when(lock.canEdit(player, painting)).thenReturn(true);
+
+        Result result = integration.motifActions.lock(player, id, true);
+
+        verify(lock).toggle(player, painting);
+        assertFalse(result.success());
+        assertEquals("", result.message());
+    }
+
     @Test void givenLostPaintingOrFeaturePermission_whenControlsArrive_thenServicesAreNotCalled() {
         Slideshow slideshow = mock(Slideshow.class); PaintingLock lock = mock(PaintingLock.class);
         when(plugin.slideshow()).thenReturn(slideshow); when(plugin.lock()).thenReturn(lock);

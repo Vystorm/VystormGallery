@@ -74,6 +74,7 @@ final class PaintFeature implements Listener {
         List<ItemFrame> frames = List.of();
         long framesAt = Long.MIN_VALUE, reportedAt = Long.MIN_VALUE;
         Artwork current;
+        Location strokeLocation;
         final Deque<Artwork> histories = new ArrayDeque<>();
 
         Painter(UUID id) { this.id = id; pen = new EaselPen(brush, 4, holdTicks); }
@@ -222,6 +223,14 @@ final class PaintFeature implements Listener {
                 if (!items.isBrush(player.getInventory().getItemInMainHand())) painter.pen.end();
                 else {
                     Hit hit = look(player, painter, (Artwork) painter.pen.target());
+                    if (hit != null) {
+                        Location at = hit.frame().getLocation();
+                        if (!at.equals(painter.strokeLocation) && !plugin.flags.allowed(GalleryFlags.Key.PAINT_ARTWORKS, player, at)) {
+                            painter.pen.end();
+                        } else {
+                            painter.strokeLocation = at;
+                        }
+                    }
                     painter.pen.tick(now, hit == null ? EaselPen.NONE : hit.point());
                 }
             }
@@ -363,6 +372,9 @@ final class PaintFeature implements Listener {
             if (!painter.pen.down()) status(player, painter, true);
             return false;
         }
+        Location at = hit.frame().getLocation();
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, at)) { painter.pen.end(); return true; }
+        painter.strokeLocation = at;
         if (event != null) event.setCancelled(true);
         painter.lastInputNanos = nanos;
         String refused = refusal(player, hit.artwork());
@@ -384,12 +396,13 @@ final class PaintFeature implements Listener {
         if (!elapsed(nanos, painter.lastInputNanos, 30_000_000L)) { if (event != null) event.setCancelled(true); return true; } // the swing of the same click
         Hit hit = look(player, painter, null);
         if (hit == null) return false;
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, hit.frame().getLocation())) { painter.pen.end(); return true; }
         if (event != null) event.setCancelled(true);
         painter.lastInputNanos = nanos;
         String refused = refusal(player, hit.artwork());
         if (refused != null) { refuse(player, painter, refused); return true; }
         store.pixels(hit.artwork());
-        if (player.isSneaking()) { undo(player, hit.artwork(), true); return true; }
+        if (player.isSneaking()) { editHistory(player, hit.artwork(), true); return true; }
         PaintTool before = painter.brush.tool();
         painter.pen.click(hit.artwork(), hit.point());
         painting(painter, hit.artwork());
@@ -407,7 +420,11 @@ final class PaintFeature implements Listener {
         Artwork artwork = artwork(frame);
         if (artwork == null) return;
         if (!artwork.artist.equals(player.getUniqueId()) && !player.isSneaking()) return; // others: the frame behaves as usual
-        if (event.getHand() != EquipmentSlot.HAND) { event.setCancelled(true); return; }
+        if (event.getHand() != EquipmentSlot.HAND) {
+            if (plugin.flags.allowed(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())) event.setCancelled(true);
+            return;
+        }
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())) { painter(player).pen.end(); return; }
         if (!rightClick(player, event)) event.setCancelled(true);
     }
 
@@ -420,7 +437,8 @@ final class PaintFeature implements Listener {
         if (event.getHand() == EquipmentSlot.OFF_HAND) {
             // the off hand acts after the brush found nothing to do: never let it place or use something on a canvas
             Painter painter = painters.get(player.getUniqueId());
-            if (painter != null && look(player, painter, null) != null) event.setCancelled(true);
+            Hit hit = painter == null ? null : look(player, painter, null);
+            if (hit != null && plugin.flags.allowed(GalleryFlags.Key.PAINT_ARTWORKS, player, hit.frame().getLocation())) event.setCancelled(true);
             return;
         }
         if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) rightClick(player, event);
@@ -433,6 +451,7 @@ final class PaintFeature implements Listener {
         if (!items.isBrush(player.getInventory().getItemInMainHand())) return;
         Artwork artwork = artwork(frame);
         if (artwork == null || !artwork.artist.equals(player.getUniqueId())) return;
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())) { painter(player).pen.end(); return; }
         event.setCancelled(true);
         leftClick(player, null);
     }
@@ -727,6 +746,12 @@ final class PaintFeature implements Listener {
         Artwork target = artwork != null ? artwork : painter.current;
         String refused = refusal(player, target);
         if (refused != null) { lang.send(player, refused, "reason", "-"); return; }
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) return;
+        editHistory(player, target, undo);
+    }
+
+    private void editHistory(Player player, Artwork target, boolean undo) {
+        Painter painter = painter(player);
         endPens(target);
         store.pixels(target);
         boolean done = undo ? target.history().undo(target.canvas()) : target.history().redo(target.canvas());
@@ -745,6 +770,7 @@ final class PaintFeature implements Listener {
         Artwork target = painter.current;
         String refused = refusal(player, target);
         if (refused != null) { lang.send(player, refused, "reason", "-"); return; }
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) return;
         endPens(target);
         PaintCanvas canvas = store.pixels(target);
         canvas.begin();

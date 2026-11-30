@@ -92,6 +92,18 @@ Paint your own pictures on maps and hang them in item frames.
 | `vystormgallery.slideshow` | slideshow paintings and manage their playlists (default: everyone) |
 | `vystormgallery.bypass` | change, break and unlock locked paintings (default: op) |
 
+## Area flags
+
+With Vystorm Core 0.74.0 or newer and Vystorm Protect, open **Plugins** in the area menu to set these flags. Gallery's server-wide switches still apply.
+
+| Flag | Effect when denied |
+|---|---|
+| `change-paintings` | Players cannot change a painting's motif by scrolling, flipping, applying a brush, selecting a motif, randomizing or undoing. |
+| `painting-lock` | Painting locks stop protecting paintings in the area. Existing locks are preserved. |
+| `slideshows` | Slideshow paintings pause. Their playlists and timers stay configured. |
+| `paint-artworks` | Players cannot edit a framed canvas here. Screen and menu edits use the artist's location. |
+| `guided-tours` | Visitors cannot start a guided tour while standing here. |
+
 ## Switches
 
 Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`, `painting.enabled`, `painting.screen-editor.enabled`, `painting.protect-frames`, `painting.reports.enabled` and `painting.require-approval` (the only one off by default). A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.

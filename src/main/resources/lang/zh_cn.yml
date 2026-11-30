@@ -550,3 +550,15 @@ paint:
   menu-ban: "<red>禁止 {artist} 绘画"
   menu-unban: "<green>允许 {artist} 重新绘画"
   menu-ban-lore: "<gray>被封禁的玩家不能绘画，也不能创建作品"
+
+area-flag:
+  change-paintings: "更换画作图案"
+  change-paintings-desc: "玩家无法在此更换画作的图案。"
+  painting-lock: "画作锁定"
+  painting-lock-desc: "锁定的画作在此不受锁定功能保护。"
+  slideshows: "幻灯片"
+  slideshows-desc: "画作幻灯片在此暂停播放。"
+  paint-artworks: "画布绘画"
+  paint-artworks-desc: "玩家无法在此画布上绘画。"
+  guided-tours: "导览"
+  guided-tours-desc: "玩家无法在此开始导览。"

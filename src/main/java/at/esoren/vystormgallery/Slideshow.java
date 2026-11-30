@@ -145,6 +145,7 @@ final class Slideshow implements Listener {
             due.put(entry.getKey(), now + seconds * 1000L);
             Painting painting = (Painting) entity;
             if (platform.getNearbyPlayers(painting.getLocation(), range).isEmpty()) continue;
+            if (!plugin.flags.allowed(GalleryFlags.Key.SLIDESHOWS, painting.getLocation())) continue;
             plugin.advance(painting, sameSize ? Cycle.Mode.SAME_SIZE : null, shuffle, sound);
         }
     }

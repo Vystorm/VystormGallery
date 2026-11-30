@@ -79,6 +79,7 @@ final class GuidedTours implements Listener {
     void start(Player player, UUID exhibition) {
         var e = data.get(exhibition);
         if (!enabled()) { plugin.lang().send(player, "feature-off"); return; }
+        if (!plugin.flags.allowedOrTell(GalleryFlags.Key.GUIDED_TOURS, player, player.getLocation())) return;
         if (e == null || !e.visible(player.getUniqueId())) { plugin.lang().send(player, "exhibitions.result-denied"); return; }
         if (e.paintings().size() < 2) { plugin.lang().send(player, "exhibitions.tour-too-short"); return; }
         tours.put(player.getUniqueId(), new Tour(exhibition, 0, System.currentTimeMillis()));

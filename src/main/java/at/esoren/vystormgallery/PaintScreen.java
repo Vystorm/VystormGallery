@@ -129,6 +129,7 @@ final class PaintScreen {
                 int[] pixel = editor.map.mapPixel(click.u(), click.v(), editor.layout.width(), editor.layout.height());
                 if (pixel == null) return;
                 if (pixel[1] < CANVAS_ROWS) {
+                    if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) { editor.pen.end(); return; }
                     int point = EaselPen.point(pixel[0], pixel[1]);
                     if (click.right()) editor.pen.press(PaintFeature.now(), artwork, point);
                     else editor.pen.click(artwork, point);
@@ -138,7 +139,12 @@ final class PaintScreen {
                 }
             }
             case "mirror" -> { editor.pen.end(); brush.mirror(!brush.mirror()); }
-            case "undo", "redo" -> { editor.pen.end(); boolean done = id.equals("undo") ? artwork.history().undo(artwork.canvas()) : artwork.history().redo(artwork.canvas()); if (done) artwork.changed(); }
+            case "undo", "redo" -> {
+                if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) return;
+                editor.pen.end();
+                boolean done = id.equals("undo") ? artwork.history().undo(artwork.canvas()) : artwork.history().redo(artwork.canvas());
+                if (done) artwork.changed();
+            }
             case "close" -> { session.close(); return; }
             default -> {
                 if (id.startsWith("tool-")) { editor.pen.end(); brush.tool(PaintTool.parse(id.substring(5), brush.tool())); }

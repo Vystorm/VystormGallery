@@ -170,8 +170,9 @@ final class GalleryPanels {
             if (!allowed(p, id) || !plugin.lock().enabled() || !p.hasPermission("vystormgallery.lock")) return denied(p);
             Painting painting = plugin.panelPainting(p, id);
             if (!plugin.lock().canEdit(p, painting)) return denied(p);
-            if ((plugin.lock().owner(painting) != null) != value) plugin.lock().toggle(p, painting);
-            return (plugin.lock().owner(painting) != null) == value ? Result.ok() : denied(p);
+            if ((plugin.lock().owner(painting) != null) == value) return Result.ok();
+            // toggle already reports any refusal to the player.
+            return plugin.lock().toggle(p, painting) ? Result.ok() : Result.error("");
         }
         public Result slideshow(Player p, UUID id, boolean value) {
             if (!allowed(p, id) || !plugin.slideshowEnabled() || !p.hasPermission("vystormgallery.slideshow")) return denied(p);

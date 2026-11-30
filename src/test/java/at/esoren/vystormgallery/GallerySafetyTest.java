@@ -47,6 +47,7 @@ class GallerySafetyTest {
 
     @BeforeEach void setup() throws Exception {
         plugin = mock(GalleryPlugin.class);
+        plugin.flags = GalleryFlags.NONE;
         field(plugin, "core", TestCore.api());
         player = mock(Player.class);
         painting = mock(Painting.class);

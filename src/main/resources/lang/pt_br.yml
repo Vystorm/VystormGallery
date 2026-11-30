@@ -544,3 +544,15 @@ paint:
   menu-ban: "<red>Proibir {artist} de pintar"
   menu-unban: "<green>Deixar {artist} pintar de novo"
   menu-ban-lore: "<gray>Um jogador banido não pode pintar nem criar obras"
+
+area-flag:
+  change-paintings: "Troca de motivo"
+  change-paintings-desc: "Os jogadores não podem mudar o motivo de um quadro aqui."
+  painting-lock: "Travas de quadros"
+  painting-lock-desc: "As travas não protegem os quadros aqui."
+  slideshows: "Apresentações de slides"
+  slideshows-desc: "As apresentações de slides ficam pausadas aqui."
+  paint-artworks: "Pintura em tela"
+  paint-artworks-desc: "Os jogadores não podem pintar em telas aqui."
+  guided-tours: "Visitas guiadas"
+  guided-tours-desc: "Os jogadores não podem iniciar uma visita guiada aqui."

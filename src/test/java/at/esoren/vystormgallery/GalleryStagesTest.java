@@ -48,6 +48,7 @@ class GalleryStagesTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        gallery.flags = GalleryFlags.NONE;
         when(gallery.getName()).thenReturn("VystormGallery");
         when(gallery.namespace()).thenReturn("vystormgallery");
         when(gallery.isEnabled()).thenReturn(true);

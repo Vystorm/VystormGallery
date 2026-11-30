@@ -284,6 +284,7 @@ class SwitchesTest {
     @Test void givenLockSwitchesOff_whenALockedPaintingBreaks_thenNothingStopsIt() {
         for (boolean on : List.of(true, false)) {
             GalleryPlugin gallery = mock(GalleryPlugin.class);
+            gallery.flags = GalleryFlags.NONE;
         when(gallery.namespace()).thenReturn("vystormgallery");
             when(gallery.getName()).thenReturn("VystormGallery");
             when(gallery.namespace()).thenReturn("vystormgallery");

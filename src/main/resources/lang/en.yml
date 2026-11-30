@@ -550,3 +550,15 @@ paint:
   menu-ban: "<red>Ban {artist} from painting"
   menu-unban: "<green>Let {artist} paint again"
   menu-ban-lore: "<gray>A banned player cannot paint or make artworks"
+
+area-flag:
+  change-paintings: "Motif changes"
+  change-paintings-desc: "Players cannot change a painting’s motif here."
+  painting-lock: "Painting locks"
+  painting-lock-desc: "Painting locks provide no protection here."
+  slideshows: "Slideshows"
+  slideshows-desc: "Slideshow paintings pause here."
+  paint-artworks: "Canvas painting"
+  paint-artworks-desc: "Players cannot paint on canvases here."
+  guided-tours: "Guided tours"
+  guided-tours-desc: "Players cannot start a guided tour here."
