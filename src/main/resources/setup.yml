@@ -151,13 +151,13 @@
     {
       "id": "album",
       "text": {
-        "en": "Reward players for collecting every painting motif of a size (motif album)?",
-        "de": "Spieler fürs Sammeln aller Motive einer Größe belohnen (Motiv-Album)?",
-        "fr": "Récompenser les joueurs qui collectionnent tous les motifs d’une taille (album) ?",
-        "it": "Premiare chi raccoglie tutti i motivi di una dimensione (album)?",
-        "pt_br": "Recompensar quem coleta todos os motivos de um tamanho (álbum)?",
-        "ru": "Награждать за сбор всех мотивов одного размера (альбом)?",
-        "zh_cn": "集齐某尺寸全部画作时给予奖励（画作图鉴）？"
+        "en": "Track collected motifs?",
+        "de": "Gesammelte Motive erfassen?",
+        "fr": "Suivre les motifs collectionnés ?",
+        "it": "Registrare i motivi raccolti?",
+        "pt_br": "Registrar motivos coletados?",
+        "ru": "Учитывать собранные мотивы?",
+        "zh_cn": "记录已收集的图案？"
       },
       "type": "choice",
       "recommended": "on",
@@ -190,6 +190,116 @@
           },
           "set": {
             "config.yml:album.enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "album-rewards",
+      "text": {
+        "en": "Reward players for collecting every painting motif of a size (motif album)?",
+        "de": "Spieler fürs Sammeln aller Motive einer Größe belohnen (Motiv-Album)?",
+        "fr": "Récompenser les joueurs qui collectionnent tous les motifs d’une taille (album) ?",
+        "it": "Premiare chi raccoglie tutti i motivi di una dimensione (album)?",
+        "pt_br": "Recompensar quem coleta todos os motivos de um tamanho (álbum)?",
+        "ru": "Награждать за сбор всех мотивов одного размера (альбом)?",
+        "zh_cn": "集齐某尺寸全部画作时给予奖励（画作图鉴）？"
+      },
+      "type": "choice",
+      "recommended": "on",
+      "options": [
+        {
+          "id": "on",
+          "label": {
+            "en": "On",
+            "de": "An",
+            "fr": "Activé",
+            "it": "Attivo",
+            "pt_br": "Ligado",
+            "ru": "Вкл.",
+            "zh_cn": "开启"
+          },
+          "set": {
+            "config.yml:album.rewards-enabled": true
+          }
+        },
+        {
+          "id": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus",
+            "fr": "Désactivé",
+            "it": "Disattivo",
+            "pt_br": "Desligado",
+            "ru": "Выкл.",
+            "zh_cn": "关闭"
+          },
+          "set": {
+            "config.yml:album.rewards-enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "custom-art",
+      "text": {
+        "en": "How should hand-drawn maps be displayed?",
+        "de": "Wie sollen gemalte Karten angezeigt werden?",
+        "fr": "Comment afficher les cartes dessinées ?",
+        "it": "Come mostrare le mappe disegnate?",
+        "pt_br": "Como exibir mapas desenhados?",
+        "ru": "Как показывать нарисованные карты?",
+        "zh_cn": "如何展示手绘地图？"
+      },
+      "type": "choice",
+      "recommended": "immediate",
+      "options": [
+        {
+          "id": "immediate",
+          "label": {
+            "en": "Immediately",
+            "de": "Sofort",
+            "fr": "Immédiatement",
+            "it": "Subito",
+            "pt_br": "Imediatamente",
+            "ru": "Сразу",
+            "zh_cn": "立即展示"
+          },
+          "set": {
+            "config.yml:painting.enabled": true,
+            "config.yml:painting.require-approval": false
+          }
+        },
+        {
+          "id": "approval",
+          "label": {
+            "en": "After staff approval",
+            "de": "Nach Freigabe",
+            "fr": "Après approbation",
+            "it": "Dopo approvazione",
+            "pt_br": "Após aprovação",
+            "ru": "После проверки",
+            "zh_cn": "审核后展示"
+          },
+          "set": {
+            "config.yml:painting.enabled": true,
+            "config.yml:painting.require-approval": true
+          }
+        },
+        {
+          "id": "off",
+          "label": {
+            "en": "Off",
+            "de": "Aus",
+            "fr": "Désactivé",
+            "it": "Disattivo",
+            "pt_br": "Desligado",
+            "ru": "Выкл.",
+            "zh_cn": "关闭"
+          },
+          "set": {
+            "config.yml:painting.enabled": false,
+            "config.yml:painting.require-approval": false
           }
         }
       ]

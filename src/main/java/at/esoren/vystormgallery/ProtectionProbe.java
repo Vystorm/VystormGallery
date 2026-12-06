@@ -22,7 +22,11 @@ public final class ProtectionProbe extends PlayerInteractEntityEvent {
     private boolean sealed, denied;
 
     public ProtectionProbe(Player player, Entity clicked) {
-        super(player, clicked, EquipmentSlot.HAND);
+        this(player, clicked, EquipmentSlot.HAND);
+    }
+
+    ProtectionProbe(Player player, Entity clicked, EquipmentSlot hand) {
+        super(player, clicked, hand);
     }
 
     /** Records whether the click was denied so far and cancels the event for everyone after us. */

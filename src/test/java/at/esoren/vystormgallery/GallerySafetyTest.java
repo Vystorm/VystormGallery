@@ -38,15 +38,15 @@ class GallerySafetyTest {
     /** Fires the event through the plugin's handlers on a registry of Vystorm Core that is not connected to a server. */
     private <E extends org.bukkit.event.Event> E fire(E event) {
         doCallRealMethod().when(plugin).handleSharedEvents(any());
-        when(plugin.getName()).thenReturn("VystormGallery");
-        when(plugin.isEnabled()).thenReturn(true);
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
+        when(plugin.owner.isEnabled()).thenReturn(true);
         var stages = Vystorm.vystorm_core._coreMethods.eventRegulator.EventStageTesting.detached();
         plugin.handleSharedEvents(stages.stages());
         return stages.fire(event);
     }
 
     @BeforeEach void setup() throws Exception {
-        plugin = mock(GalleryPlugin.class);
+        plugin = GalleryTestPlugin.mockFullMode();
         plugin.flags = GalleryFlags.NONE;
         field(plugin, "core", TestCore.api());
         player = mock(Player.class);
@@ -61,6 +61,7 @@ class GallerySafetyTest {
         when(player.getGameMode()).thenReturn(GameMode.SURVIVAL);
         when(painting.getUniqueId()).thenReturn(UUID.randomUUID());
         when(painting.isValid()).thenReturn(true);
+        when(painting.getBoundingBox()).thenAnswer(i -> new org.bukkit.util.BoundingBox(-.5, 1, 2, .5, 2, 2.0625));
         when(painting.getArt()).thenReturn(before);
         when(before.getKey()).thenReturn(NamespacedKey.minecraft("before"));
         when(after.getKey()).thenReturn(NamespacedKey.minecraft("after"));
@@ -102,6 +103,7 @@ class GallerySafetyTest {
     }
 
     @Test void allowedManualChangeStillRecordsUndo() throws Exception {
+        when(painting.getWorld()).thenReturn(mock(World.class));
         when(painting.setArt(after, false)).thenReturn(true);
         try (var statics = mockStatic(GalleryPlugin.class, CALLS_REAL_METHODS); var platform = mockStatic(PlatformCompat.class)) {
             statics.when(GalleryPlugin::arts).thenReturn(registry);
@@ -125,17 +127,18 @@ class GallerySafetyTest {
         assertTrue(sessions.isEmpty());
     }
 
-    @ParameterizedTest @ValueSource(strings = {"distance", "timeout", "permission", "spectator"})
+    @ParameterizedTest @ValueSource(strings = {"distance", "timeout", "permission", "spectator", "looking-away"})
     void scrollRevalidatesSessionBeforeChangingMotif(String reason) throws Exception {
         World world = mock(World.class);
         when(player.getWorld()).thenReturn(world);
+        when(player.getEyeLocation()).thenReturn(new Location(world, 0, 1.6, 0));
         when(player.getLocation()).thenReturn(new Location(world, 0, 0, 0));
         when(painting.getLocation()).thenReturn(new Location(world, reason.equals("distance") ? 9 : 1, 0, 0));
         if (reason.equals("permission")) when(player.hasPermission("vystormgallery.use")).thenReturn(false);
         if (reason.equals("spectator")) when(player.getGameMode()).thenReturn(GameMode.SPECTATOR);
         var type = Class.forName(GalleryPlugin.class.getName() + "$Session");
-        var constructor = type.getDeclaredConstructor(UUID.class, long.class); constructor.setAccessible(true);
-        sessions.put(player.getUniqueId(), constructor.newInstance(painting.getUniqueId(), System.currentTimeMillis() - (reason.equals("timeout") ? 30_000 : 0)));
+        var constructor = type.getDeclaredConstructor(UUID.class, long.class, Art.class, Art.class); constructor.setAccessible(true);
+        sessions.put(player.getUniqueId(), constructor.newInstance(painting.getUniqueId(), System.currentTimeMillis() - (reason.equals("timeout") ? 30_000 : 0), painting.getArt(), painting.getArt()));
         var event = new PlayerItemHeldEvent(player, 0, 1);
         doCallRealMethod().when(plugin).onScroll(event);
         try (var statics = mockStatic(GalleryPlugin.class, CALLS_REAL_METHODS); var platform = mockStatic(PlatformCompat.class)) {
@@ -146,6 +149,83 @@ class GallerySafetyTest {
         assertTrue(sessions.isEmpty());
         assertFalse(event.isCancelled());
         verify(plugin, never()).apply(any(), any(), any());
+    }
+
+    @Test void completionOnlyOffersSizesWithBackingAndClearSpaceWithoutTouchingThePainting() {
+        var world = mock(World.class);
+        when(painting.getWorld()).thenReturn(world);
+        when(painting.getAttachedFace()).thenReturn(org.bukkit.block.BlockFace.NORTH);
+        when(painting.getBoundingBox()).thenReturn(new org.bukkit.util.BoundingBox(1, 1, 1, 2, 2, 1.0625));
+        when(world.getMaxHeight()).thenReturn(256);
+        when(world.isChunkLoaded(0, 0)).thenReturn(true);
+        var front = mock(org.bukkit.block.Block.class);
+        var support = mock(org.bukkit.block.Block.class);
+        var shape = mock(org.bukkit.util.VoxelShape.class);
+        when(front.getRelative(org.bukkit.block.BlockFace.NORTH)).thenReturn(support);
+        when(front.getCollisionShape()).thenReturn(shape);
+        when(world.getBlockAt(anyInt(), anyInt(), anyInt())).thenReturn(front);
+        when(support.getType()).thenReturn(Material.STONE);
+        when(plugin.lookedAt(player)).thenReturn(painting);
+        when(plugin.motifCandidates(player, painting)).thenReturn(List.of(
+                new Cycle.Variant("minecraft:before", 1, 1), new Cycle.Variant("custom:wide", 2, 1)));
+        doCallRealMethod().when(plugin).changeNames(player);
+        doCallRealMethod().when(plugin).fittingMotifs(player, painting);
+        assertEquals(List.of("before"), plugin.changeNames(player));
+        when(support.isSolid()).thenReturn(true);
+        assertEquals(List.of("before", "custom:wide"), plugin.changeNames(player));
+        when(shape.overlaps(any())).thenReturn(true);
+        assertEquals(List.of("before"), plugin.changeNames(player));
+        when(plugin.lookedAt(player)).thenReturn(null);
+        assertTrue(plugin.changeNames(player).isEmpty());
+        verify(painting, never()).setArt(any(), anyBoolean());
+    }
+
+    @Test void turningToAnotherPaintingEndsSelectionWithoutWheelOrReverting() throws Exception {
+        World world = mock(World.class);
+        var eye = new Location(world, 0, 1.6, 0);
+        when(player.getEyeLocation()).thenReturn(eye);
+        when(player.getWorld()).thenReturn(world);
+        when(player.getLocation()).thenReturn(new Location(world, 0, 0, 0));
+        when(painting.getLocation()).thenReturn(new Location(world, 0, 1, 2));
+        var server = mock(Server.class);
+        when(plugin.owner.getServer()).thenReturn(server);
+        when(server.getPlayer(player.getUniqueId())).thenReturn(player);
+        var session = Class.forName(GalleryPlugin.class.getName() + "$Session")
+                .getDeclaredConstructor(UUID.class, long.class, Art.class, Art.class);
+        session.setAccessible(true);
+        sessions.put(player.getUniqueId(), session.newInstance(painting.getUniqueId(), System.currentTimeMillis(), before, after));
+        var neighbour = mock(Painting.class);
+        when(neighbour.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(world.rayTrace(eq(eye), any(), anyDouble(), any(), eq(true), eq(0d), any()))
+                .thenReturn(new org.bukkit.util.RayTraceResult(eye.toVector(), painting),
+                        new org.bukkit.util.RayTraceResult(eye.toVector(), neighbour));
+        doCallRealMethod().when(plugin).tick();
+        try (var platform = mockStatic(PlatformCompat.class)) {
+            platform.when(() -> PlatformCompat.getEntity(world, painting.getUniqueId())).thenReturn(painting);
+            plugin.tick();
+            assertEquals(1, sessions.size());
+            plugin.tick();
+            assertTrue(sessions.isEmpty());
+            verify(painting, never()).setArt(any(), anyBoolean());
+        }
+    }
+
+    @Test void namedChangeChecksProtectionAndRecordsThePreviousArtForUndo() throws Exception {
+        when(painting.getWorld()).thenReturn(mock(World.class));
+        var history = mock(PaintingUndo.class);
+        field(plugin, "undo", history);
+        when(plugin.lookedAt(player)).thenReturn(painting);
+        when(painting.setArt(after, false)).thenReturn(true);
+        when(plugin.mayInteract(player, painting)).thenReturn(false, true);
+        doCallRealMethod().when(plugin).handle(player, "gallery", "change", "after");
+        try (var statics = mockStatic(GalleryPlugin.class, CALLS_REAL_METHODS); var platform = mockStatic(PlatformCompat.class)) {
+            statics.when(GalleryPlugin::arts).thenReturn(registry);
+            plugin.handle(player, "gallery", "change", "after");
+            verifyNoInteractions(history);
+            verify(painting, never()).setArt(any(), anyBoolean());
+            plugin.handle(player, "gallery", "change", "after");
+            verify(history).remember(player, painting, before, after);
+        }
     }
 
     @ParameterizedTest @ValueSource(strings = {"spectator", "locked", "region", "invalid-key"})
@@ -180,7 +260,7 @@ class GallerySafetyTest {
         if (reason.equals("permission")) when(player.hasPermission("vystormgallery.use")).thenReturn(false);
         if (reason.equals("spectator")) when(player.getGameMode()).thenReturn(GameMode.SPECTATOR);
         if (reason.equals("invalid")) when(painting.isValid()).thenReturn(false);
-        var server = mock(Server.class); when(plugin.getServer()).thenReturn(server);
+        var server = mock(Server.class); when(plugin.owner.getServer()).thenReturn(server);
         when(server.getPluginManager()).thenReturn(mock(org.bukkit.plugin.PluginManager.class));
         doCallRealMethod().when(plugin).mayInteract(player, painting);
         assertFalse(plugin.mayInteract(player, painting));
@@ -188,12 +268,12 @@ class GallerySafetyTest {
     }
 
     @Test void unlockingAlsoRespectsRegionProtection() {
-        when(plugin.getName()).thenReturn("VystormGallery");
-        when(plugin.namespace()).thenReturn("vystormgallery");
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
         var actualLock = new PaintingLock(plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface.DEFAULT);
         var data = mock(PersistentDataContainer.class);
         when(painting.getPersistentDataContainer()).thenReturn(data);
-        NamespacedKey ownerKey = new NamespacedKey(plugin, "owner");
+        NamespacedKey ownerKey = new NamespacedKey(plugin.owner, "owner");
         String ownerId = player.getUniqueId().toString();
         when(data.get(ownerKey, PersistentDataType.STRING)).thenReturn(ownerId);
         when(plugin.mayInteract(player, painting)).thenReturn(false);

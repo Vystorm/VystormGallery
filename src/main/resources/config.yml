@@ -3,7 +3,7 @@
 # Sneak + right-click flips one motif without scroll mode.
 #
 # Every feature has an on/off switch (all on by default). They are listed in Vystorm Core's /vadmin features and
-# apply at once without a restart, except tutorial.enabled. A switched-off feature does nothing, its commands answer
+# apply at once without a restart. A switched-off feature does nothing, its commands answer
 # "This feature is switched off on this server." and its placeholders are empty. Locks, slideshows, playlists, albums,
 # favourites and exhibitions stay saved and are used again when the switch is turned back on.
 
@@ -121,6 +121,8 @@ tours:
   reward-xp: 50
 
 album:
+  # Keep recording discoveries when rewards are turned off.
+  rewards-enabled: true
   # Motif album (/vgallery album): every motif a player hangs is collected. Motifs are grouped by size (1x1, 2x1,
   # 4x4, ...); collecting a whole group earns a one-time reward.
   enabled: true
@@ -129,7 +131,7 @@ album:
   # Extra console commands for each completed group; {player} and {size} are replaced, e.g. "give {player} emerald 2".
   reward-commands: []
 
-# Tutorial in the Vystorm Core main menu (/vmenu -> Tutorials). Needs a server restart to apply.
+# Tutorial in the Vystorm Core main menu (/vmenu -> Tutorials). Applies on reload.
 tutorial:
   enabled: true
 
@@ -141,6 +143,8 @@ tutorial:
 # artworks.yml in this folder. Off: nobody paints and the menus are gone; hung artworks keep showing their picture.
 painting:
   enabled: true
+  # Placing an empty map in an empty item frame creates a canvas owned by the player.
+  empty-map-in-frame: true
   # Artworks per player (1 to 100000). Players with vystormgallery.paint.unlimited have no limit. A lower value only
   # stops new artworks.
   max-per-player: 5

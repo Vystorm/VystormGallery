@@ -43,6 +43,17 @@ final class PaintItems {
         return item;
     }
 
+    void gesture(Player player, ItemStack item, PaintTool tool) {
+        if (!isBrush(item)) return;
+        Component line = plain(lang.component(player, tool.key()).append(Component.text(" · ")).append(lang.component(player, tool.key() + "-desc")));
+        platform.editMeta(item, meta -> {
+            List<Component> old = platform.lore(meta);
+            List<Component> lore = old == null ? new ArrayList<>() : new ArrayList<>(old);
+            if (lore.isEmpty()) lore.add(line); else lore.set(0, line);
+            platform.lore(meta, lore);
+        });
+    }
+
     boolean isBrush(ItemStack item) {
         return item != null && item.getType() == Material.FEATHER && item.hasItemMeta()
                 && item.getItemMeta().getPersistentDataContainer().has(brushKey, PersistentDataType.BYTE);

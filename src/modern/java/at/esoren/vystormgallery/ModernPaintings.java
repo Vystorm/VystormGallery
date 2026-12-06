@@ -15,5 +15,9 @@ public final class ModernPaintings implements PaintingCompat.Access {
     public int height(Art art) { return art.getBlockHeight(); }
     public Component title(Art art) { return art.title(); }
     public void preview(ItemStack item, Art art) { item.setData(DataComponentTypes.PAINTING_VARIANT, art); }
+    public String asset(Art art) {
+        try { return art.assetId().asString(); }
+        catch (LinkageError older) { return PaintingCompat.Access.super.asset(art); }
+    }
     public boolean previews() { return true; }
 }

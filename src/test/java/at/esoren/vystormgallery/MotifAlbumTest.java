@@ -23,6 +23,18 @@ class MotifAlbumTest {
     }
 
     @Test
+    void removedPackStopsCountingWithoutLosingDiscoveries() {
+        var album = new MotifAlbum();
+        album.discover("pack:returning");
+        album.discover("minecraft:kebab");
+        assertEquals(1, album.count(ALL));
+        assertEquals(1, album.groups(ALL).getFirst().found());
+        var available = List.of(ALL.getFirst(), new Cycle.Variant("pack:returning", 1, 1));
+        assertEquals(2, MotifAlbum.decode(album.encode()).count(available));
+        assertTrue(album.groups(available).getFirst().complete());
+    }
+
+    @Test
     void givenCompleteGroup_whenClaimed_thenOnlyOnce() {
         MotifAlbum album = new MotifAlbum();
         album.discover("minecraft:kebab");

@@ -26,7 +26,7 @@ class PaintingUndoTest {
     }
 
     private final PaintingUndo undo = new PaintingUndo();
-    private final GalleryPlugin plugin = mock(GalleryPlugin.class);
+    private final GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
     private final Player player = mock(Player.class);
     private final Painting painting = mock(Painting.class);
     private final Art before = mock(Art.class), after = mock(Art.class);

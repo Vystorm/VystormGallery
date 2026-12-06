@@ -25,7 +25,7 @@ import org.bukkit.persistence.PersistentDataType;
 final class Slideshow implements Listener {
     private final GalleryPlugin plugin;
     private final Vystorm.vystorm_core.compat.PlatformCompatInterface platform;
-    private final NamespacedKey key;
+    private final NamespacedKey key, intervalKey;
     /** Loaded slideshow paintings → time of their next change. */
     private final Map<UUID, Long> due = new HashMap<>();
     private boolean enabled = true, sameSize = true, shuffle, sound;
@@ -36,7 +36,8 @@ final class Slideshow implements Listener {
     Slideshow(GalleryPlugin plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface platform) {
         this.plugin = plugin;
         this.platform = platform;
-        key = new NamespacedKey(plugin, "slideshow");
+        key = new NamespacedKey(plugin.owner, "slideshow");
+        intervalKey = new NamespacedKey(plugin.owner, "slideshow-interval");
     }
 
     void load(ConfigurationSection config) {
@@ -56,7 +57,7 @@ final class Slideshow implements Listener {
         // A lower max-seconds after a reload applies to slideshows that are already waiting, not only to new ones.
         long now = System.currentTimeMillis();
         for (var entry : due.entrySet()) {
-            if (!(plugin.getServer().getEntity(entry.getKey()) instanceof Painting painting)) continue;
+            if (!(plugin.owner.getServer().getEntity(entry.getKey()) instanceof Painting painting)) continue;
             int seconds = seconds(painting);
             if (seconds > 0) entry.setValue(Math.min(entry.getValue(), now + seconds * 1000L));
         }
@@ -68,6 +69,10 @@ final class Slideshow implements Listener {
     void enabled(boolean on) { enabled = enabled && on; }
 
     int defaultSeconds() { return defaultSeconds; }
+    int interval(Painting painting) {
+        Integer last = painting.getPersistentDataContainer().get(intervalKey, PersistentDataType.INTEGER);
+        return last == null ? defaultSeconds : Math.clamp(last, minSeconds, maxSeconds);
+    }
     int minSeconds() { return minSeconds; }
     int maxSeconds() { return maxSeconds; }
 
@@ -82,7 +87,7 @@ final class Slideshow implements Listener {
 
     /** Picks up slideshow paintings that are already loaded (plugin start, {@code /reload}). */
     void scan() {
-        for (World world : plugin.getServer().getWorlds()) for (Painting painting : world.getEntitiesByClass(Painting.class)) track(painting);
+        for (World world : plugin.owner.getServer().getWorlds()) for (Painting painting : world.getEntitiesByClass(Painting.class)) track(painting);
     }
 
     private void track(Painting painting) {
@@ -102,7 +107,7 @@ final class Slideshow implements Listener {
 
     /** {@code /vgallery slideshow [seconds|off]} on the painting the player looks at; without a value it toggles. */
     void command(Player player, Painting painting, String arg, String label) {
-        if (arg == null) { set(player, painting, seconds(painting) > 0 ? 0 : defaultSeconds); return; }
+        if (arg == null) { set(player, painting, seconds(painting) > 0 ? 0 : interval(painting)); return; }
         if (arg.equalsIgnoreCase("off") || arg.equalsIgnoreCase("stop")) { set(player, painting, 0); return; }
         int seconds = Cycle.seconds(arg);
         if (seconds < 0) { plugin.lang().send(player, "slideshow-usage", "label", label); return; }
@@ -112,8 +117,8 @@ final class Slideshow implements Listener {
     /** Menu button: left-click starts or stops, right-click switches to the next interval (and starts). */
     void click(Player player, Painting painting, boolean right) {
         int current = seconds(painting);
-        if (right) set(player, painting, nextInterval(current));
-        else set(player, painting, current > 0 ? 0 : defaultSeconds);
+        if (right) set(player, painting, nextInterval(current > 0 ? current : interval(painting)));
+        else set(player, painting, current > 0 ? 0 : interval(painting));
     }
 
     /** Starts ({@code seconds > 0}) or stops the slideshow after the permission, lock and protection checks. */
@@ -123,6 +128,8 @@ final class Slideshow implements Listener {
         if (!plugin.lock().check(player, painting)) return;
         if (!plugin.mayInteract(player, painting)) { plugin.lang().send(player, "denied"); return; }
         if (seconds <= 0) {
+            int running = seconds(painting);
+            if (running > 0) painting.getPersistentDataContainer().set(intervalKey, PersistentDataType.INTEGER, running);
             painting.getPersistentDataContainer().remove(key);
             due.remove(painting.getUniqueId());
             plugin.lang().send(player, "slideshow-off");
@@ -131,6 +138,15 @@ final class Slideshow implements Listener {
         painting.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, seconds);
         due.put(painting.getUniqueId(), System.currentTimeMillis() + seconds * 1000L);
         plugin.lang().send(player, "slideshow-on", "time", Cycle.duration(seconds));
+        player.sendMessage(status(player, painting));
+    }
+
+    String status(Player player, Painting painting) {
+        var candidates = plugin.slideshowCandidates(painting, sameSize ? Cycle.Mode.SAME_SIZE : null);
+        String current = ((org.bukkit.Keyed) painting.getArt()).getKey().toString();
+        long alternatives = candidates.stream().filter(v -> !current.equals(v.key())).count();
+        return plugin.lang().plain(player, plugin.flags.allowed(GalleryFlags.Key.SLIDESHOWS, painting.getLocation())
+                ? "paint.slide-candidates" : "paint.slide-paused", "count", alternatives);
     }
 
     /** Runs every second: shows the next motif on every due slideshow painting that a player can see. */
@@ -139,7 +155,7 @@ final class Slideshow implements Listener {
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, Long> entry : new ArrayList<>(due.entrySet())) {
             if (now < entry.getValue()) continue;
-            Entity entity = plugin.getServer().getEntity(entry.getKey());
+            Entity entity = plugin.owner.getServer().getEntity(entry.getKey());
             int seconds = entity instanceof Painting painting && painting.isValid() ? seconds(painting) : 0;
             if (seconds <= 0) { due.remove(entry.getKey()); continue; }
             due.put(entry.getKey(), now + seconds * 1000L);

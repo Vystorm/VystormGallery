@@ -36,7 +36,7 @@ final class GalleryPlaceholders {
 
     static PlaceholderNamespace register(PlaceholderInterface registry, Plugin owner, Source source, UnaryOperator<String> describe) {
         PlaceholderNamespace ns = registry.register(owner, NAMESPACE);
-        ns.player("album_found", describe.apply("placeholder.album_found"), player -> source.on(Feature.ALBUM) ? source.album(player).count() : "");
+        ns.player("album_found", describe.apply("placeholder.album_found"), player -> source.on(Feature.ALBUM) ? source.album(player).count(source.motifs()) : "");
         ns.global("album_total", describe.apply("placeholder.album_total"), () -> source.on(Feature.ALBUM) ? source.motifs().size() : "");
         ns.player("album_groups_complete", describe.apply("placeholder.album_groups_complete"), player -> source.on(Feature.ALBUM)
                 ? source.album(player).groups(source.motifs()).stream().filter(MotifAlbum.Group::complete).count() : "");

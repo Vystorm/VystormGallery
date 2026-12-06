@@ -42,16 +42,16 @@ class GalleryStagesTest {
     private static final UUID OWNER = UUID.randomUUID(), STRANGER = UUID.randomUUID();
     private final List<String> calls = new ArrayList<>();
     private final Plugin feature = EventStageTesting.plugin("AFeaturePlugin");
-    private final GalleryPlugin gallery = mock(GalleryPlugin.class);
+    private final GalleryPlugin gallery = GalleryTestPlugin.mockFullMode();
     private final Painting painting = mock(Painting.class);
     private EventStageTesting stages;
 
     @BeforeEach
     void setUp() throws Exception {
         gallery.flags = GalleryFlags.NONE;
-        when(gallery.getName()).thenReturn("VystormGallery");
-        when(gallery.namespace()).thenReturn("vystormgallery");
-        when(gallery.isEnabled()).thenReturn(true);
+        when(gallery.owner.getName()).thenReturn("VystormGallery");
+        when(gallery.owner.namespace()).thenReturn("vystormgallery");
+        when(gallery.owner.isEnabled()).thenReturn(true);
         when(gallery.lang()).thenReturn(mock(Lang.class));
         PaintingLock lock = new PaintingLock(gallery, mock(PlatformCompatInterface.class));
         GallerySafetyTest.field(gallery, "lock", lock);

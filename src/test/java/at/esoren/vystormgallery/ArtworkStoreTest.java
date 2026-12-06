@@ -96,6 +96,99 @@ class ArtworkStoreTest {
     }
 
     @Test
+    void failedPixelWriteIsRetriedAfterRepair() throws Exception {
+        ArtworkStore store = store();
+        Artwork art = store.create(alice, "Alice", "Retry", false, 1).artwork();
+        Files.createFile(dir.resolve("artworks"));
+        art.changed();
+        store.saveAll();
+        assertTrue(art.unsaved);
+        Files.delete(dir.resolve("artworks"));
+        store.saveAll();
+        assertFalse(art.unsaved);
+        assertTrue(Files.isRegularFile(store.pixelFile(art)));
+    }
+
+    @Test
+    void queuedRevisionsStayDirtyUntilTheNewestWriteFinishes() {
+        var queue = new java.util.ArrayDeque<Runnable>();
+        ArtworkStore store = new ArtworkStore(dir, Logger.getAnonymousLogger(), AtomicFilesInterface.DEFAULT, queue::add);
+        Artwork art = store.create(alice, "Alice", "Two strokes", false, 1).artwork();
+        art.changed();
+        store.saveAll();
+        art.changed();
+        store.saveAll();
+        store.saveAll();
+        assertEquals(2, queue.size());
+        queue.remove().run();
+        assertTrue(art.unsaved);
+        queue.remove().run();
+        assertFalse(art.unsaved);
+    }
+
+    @Test
+    void archivedUnsavedStrokeRestoresWithItsOriginalMetadata() {
+        ArtworkStore store = store();
+        Artwork art = store.create(alice, "Alice", "Harbour", false, 1).artwork();
+        store.bind(art, 97);
+        art.canvas().set(3, 5, (byte) 18);
+        art.changed();
+        assertEquals(ArtworkStore.Result.SAVED, store.delete(art));
+        assertEquals(ArtworkStore.Result.SAVED, store.restore(art.id));
+        var reloaded = store();
+        Artwork restored = reloaded.byMap(97);
+        assertEquals("Harbour", restored.name);
+        assertEquals(alice, restored.artist);
+        assertEquals(18, reloaded.pixels(restored).get(3, 5));
+        assertEquals(ArtworkStore.Result.UNAVAILABLE, store.restore(art.id));
+    }
+
+    @Test
+    void reportedPublicRevisionSurvivesEditsAndRestart() {
+        ArtworkStore store = store();
+        Artwork art = store.create(alice, "Alice", "Revision", false, 10).artwork();
+        art.canvas().set(0, 0, (byte) 18);
+        assertTrue(store.publishPixels(art));
+        art.approved = false;
+        art.submitted = false;
+        art.canvas().set(0, 0, (byte) 20);
+        art.changed();
+        store.saveAll();
+        assertTrue(store.queue(true).isEmpty());
+        art.submitted = true;
+        assertEquals(ArtworkStore.Result.SAVED, store.report(art, bob, "Bob", "caption", 20, true));
+        UUID another = UUID.randomUUID();
+        store.report(art, another, "Staff", "live revision", 30);
+        var reloaded = store();
+        var copy = reloaded.get(art.id);
+        assertEquals(20, reloaded.reviewPixels(copy, another).get(0, 0));
+        assertEquals(18, reloaded.publishedPixels(copy).get(0, 0));
+        assertEquals(18, reloaded.reviewPixels(copy).get(0, 0));
+        assertEquals(20, reloaded.pixels(copy).get(0, 0));
+        assertEquals(List.of(copy), reloaded.queue(false));
+        assertEquals(List.of(copy), reloaded.queue(true));
+        reloaded.clearReports(copy);
+        assertEquals(20, reloaded.reviewPixels(copy).get(0, 0));
+    }
+
+    @Test
+    void pendingModerationRetriesWhenIndexBecomesWritable() throws Exception {
+        ArtworkStore store = store();
+        Artwork art = store.create(alice, "Alice", "Case", false, 1).artwork();
+        Path index = dir.resolve("artworks.yml");
+        Files.delete(index);
+        Files.createDirectory(index);
+        Files.createFile(index.resolve("block"));
+        assertEquals(ArtworkStore.Result.PENDING, store.report(art, bob, "Bob", "reason", 2));
+        assertTrue(store.indexPending());
+        Files.delete(index.resolve("block"));
+        Files.delete(index);
+        store.saveAll();
+        assertFalse(store.indexPending());
+        assertEquals("reason", store().get(art.id).reports.get(bob).reason());
+    }
+
+    @Test
     void givenLimits_whenCreating_thenThePerPlayerAndServerLimitsAndBansRefuse() {
         ArtworkStore store = store();
         store.limits(2, 3);
@@ -152,7 +245,8 @@ class ArtworkStoreTest {
         PaintCanvas canvas = again.pixels(again.get(art.id));
         assertEquals(16384, PaintCanvasTest.count(canvas, PaintPalette.WHITE));
         try (var listing = Files.list(store.pixelFile(art).getParent())) {
-            assertTrue(listing.anyMatch(p -> p.getFileName().toString().startsWith(art.id + ".png.broken-")));
+            assertTrue(again.get(art.id).keepFile);
+            assertArrayEquals(new byte[]{1, 2, 3}, Files.readAllBytes(store.pixelFile(art)));
         }
     }
 

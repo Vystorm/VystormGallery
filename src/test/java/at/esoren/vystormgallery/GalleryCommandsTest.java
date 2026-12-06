@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 class GalleryCommandsTest {
     private static final String[] LANGUAGES = {"en", "de", "zh_cn"};
     private final List<String> chat = new ArrayList<>();
-    private final GalleryPlugin plugin = mock(GalleryPlugin.class);
+    private final GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
 
     private static String read(String name) throws Exception {
         try (InputStream in = GalleryCommandsTest.class.getResourceAsStream("/lang/" + name)) {
@@ -61,10 +61,24 @@ class GalleryCommandsTest {
     void givenLanguages_whenCompleting_thenSubcommandsInPlayersLanguage() throws Exception {
         CommandRegistration r = registration(null);
         String[] none = {""};
-        assertEquals(List.of("exhibitions", "album", "menu", "random", "undo", "lock", "slideshow", "playlist", "artworks", "report", "help"), r.suggest(player(Locale.US), "vgallery", none));
-        assertEquals(List.of("exhibitions", "album", "menü", "zufall", "rückgängig", "sperren", "diashow", "motivliste", "kunstwerke", "melden", "hilfe"), r.suggest(player(Locale.GERMANY), "gemaelde", none));
-        assertEquals(List.of("exhibitions", "album", "菜单", "随机", "撤销", "锁定", "幻灯片", "播放列表", "作品", "举报", "帮助"), r.suggest(player(Locale.SIMPLIFIED_CHINESE), "画廊", none));
+        assertEquals(List.of("exhibitions", "album", "menu", "random", "undo", "lock", "slideshow", "playlist", "artworks", "report", "cancel", "autoselect", "transfer", "change", "help"), r.suggest(player(Locale.US), "vgallery", none));
+        assertEquals(List.of("exhibitions", "album", "menü", "zufall", "rückgängig", "sperren", "diashow", "motivliste", "kunstwerke", "melden", "cancel", "autoselect", "transfer", "ändern", "hilfe"), r.suggest(player(Locale.GERMANY), "gemaelde", none));
+        assertEquals(List.of("exhibitions", "album", "菜单", "随机", "撤销", "锁定", "幻灯片", "播放列表", "作品", "举报", "取消", "自动选择", "转让", "更换", "帮助"), r.suggest(player(Locale.SIMPLIFIED_CHINESE), "画廊", none));
         assertEquals(List.of("aus", "10", "30", "60", "5m"), r.suggest(player(Locale.GERMANY), "gemaelde", new String[]{"diashow", ""}));
+    }
+
+    @Test
+    void changeRoutesFromBothRootNames() throws Exception {
+        var commands = registration(plugin);
+        Player p = player(Locale.US);
+        when(plugin.changeNames(p)).thenReturn(List.of("aztec", "pool"));
+        for (String root : List.of("gallery", "vgallery")) {
+            assertEquals(List.of("aztec"), commands.suggest(p, root, new String[]{"change", "az"}));
+            commands.execute(p, root, new String[]{"change"});
+            verify(plugin).handle(p, root, "change");
+            commands.execute(p, root, new String[]{"change", "aztec"});
+            verify(plugin).handle(p, root, "change", "aztec");
+        }
     }
 
     @Test
@@ -74,6 +88,50 @@ class GalleryCommandsTest {
         assertEquals(List.of("publish"), r.suggest(player(Locale.US), "vgallery", new String[]{"exhibitions", "pu"}));
         assertEquals(List.of("description", "delete"), r.suggest(player(Locale.US), "vgallery", new String[]{"exhibitions", "DE"}));
         assertEquals(List.of(), Exhibitions.suggestActions("open "));
+    }
+
+    @Test
+    void laterArgumentsCompleteThroughCoreWithVisibilityAndModerationChecks() throws Exception {
+        Player visitor = player(Locale.US);
+        ExhibitionStore shows = mock(ExhibitionStore.class);
+        var visible = new ExhibitionStore.Exhibition(UUID.randomUUID(), UUID.randomUUID(), "Museum", "Main Hall", "", true, List.of(), Set.of());
+        when(shows.visible(visitor.getUniqueId())).thenReturn(List.of(visible));
+        GallerySafetyTest.field(plugin, "exhibitions", new Exhibitions(plugin, TestCore.api(), shows));
+        PaintFeature paint = mock(PaintFeature.class);
+        ArtworkStore works = mock(ArtworkStore.class);
+        Artwork artwork = new Artwork(UUID.randomUUID(), UUID.randomUUID(), "Alex", "Lake", 1L);
+        GallerySafetyTest.field(paint, "store", works);
+        GallerySafetyTest.field(plugin, "paint", paint);
+        when(works.all()).thenReturn(List.of(artwork));
+        when(works.bans()).thenReturn(List.of(new ArtworkStore.Ban(UUID.randomUUID(), "Alex", "", "", 1L)));
+        var r = registration(plugin);
+        assertEquals(List.of("Museum"), r.suggest(visitor, "vgallery", new String[]{"exhibitions", "tour", "mu"}));
+        assertEquals(List.of(), r.suggest(visitor, "vgallery", new String[]{"exhibitions", "add", "mu"}));
+        assertEquals(List.of(), r.suggest(visitor, "vgallery", new String[]{"artworks", "info", ""}));
+        when(paint.moderator((org.bukkit.command.CommandSender) visitor)).thenReturn(true);
+        assertEquals(List.of(artwork.id.toString()), r.suggest(visitor, "vgallery", new String[]{"artworks", "hide", artwork.shortId()}));
+        assertEquals(List.of("Alex"), r.suggest(visitor, "vgallery", new String[]{"artworks", "unban", "al"}));
+    }
+
+    @Test
+    void resolvedArtworkDeletionRequiresPlayerDialogOrFullConsoleConfirmation() throws Exception {
+        PaintFeature paint = mock(PaintFeature.class);
+        ArtworkStore works = mock(ArtworkStore.class);
+        GallerySafetyTest.field(paint, "store", works);
+        when(paint.lang()).thenReturn(mock(Lang.class));
+        when(paint.moderator(any(org.bukkit.command.CommandSender.class))).thenReturn(true);
+        Artwork art = new Artwork(UUID.randomUUID(), UUID.randomUUID(), "Alex", "Lake", 1);
+        when(works.find(art.shortId())).thenReturn(art);
+        when(works.find(art.id.toString())).thenReturn(art);
+        var p = player(Locale.US);
+        var console = mock(ConsoleCommandSender.class);
+        PaintCommands.run(paint, p, "delete " + art.shortId());
+        verify(paint).confirmDeletion(p, art);
+        PaintCommands.run(paint, console, "delete " + art.id);
+        PaintCommands.run(paint, console, "delete " + art.shortId() + " confirm");
+        verify(paint, never()).moderate(any(), any(), any());
+        PaintCommands.run(paint, console, "delete " + art.id + " confirm");
+        verify(paint).moderate(console, art, PaintFeature.Moderation.DELETE);
     }
 
     @Test

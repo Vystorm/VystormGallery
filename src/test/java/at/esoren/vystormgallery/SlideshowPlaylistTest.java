@@ -26,7 +26,7 @@ class SlideshowPlaylistTest {
         PaintingUndoTest.initializeArtRegistry();
     }
 
-    private final GalleryPlugin plugin = mock(GalleryPlugin.class);
+    private final GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
     private final Player player = mock(Player.class);
     private final Painting painting = mock(Painting.class);
     private final PersistentDataContainer data = mock(PersistentDataContainer.class);
@@ -35,8 +35,8 @@ class SlideshowPlaylistTest {
 
     @BeforeEach
     void setup() {
-        when(plugin.getName()).thenReturn("VystormGallery");
-        when(plugin.namespace()).thenReturn("vystormgallery");
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
         when(plugin.lang()).thenReturn(mock(Lang.class));
         when(plugin.lock()).thenReturn(mock(PaintingLock.class));
         when(plugin.slideshowEnabled()).thenReturn(true);
@@ -61,6 +61,36 @@ class SlideshowPlaylistTest {
             statics.when(GalleryPlugin::arts).thenReturn(registry);
             playlist.command(player, painting, action);
         }
+    }
+
+    @Test
+    void placerControlsFirstLockAndCanTransferIt() {
+        var lock = new PaintingLock(plugin, null);
+        var other = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(other.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(other.hasPermission("vystormgallery.lock")).thenReturn(true);
+        when(plugin.mayInteract(other, painting)).thenReturn(true);
+        lock.placed(player, painting);
+        assertFalse(lock.toggle(other, painting));
+        assertNull(lock.owner(painting));
+        assertTrue(lock.transfer(player, painting, other));
+        assertTrue(lock.toggle(other, painting));
+        assertEquals(other.getUniqueId().toString(), lock.owner(painting));
+    }
+
+    @Test
+    void pausedLegacySlideshowRemembersItsInterval() {
+        var integers = new java.util.HashMap<NamespacedKey, Integer>();
+        when(data.get(any(NamespacedKey.class), eq(PersistentDataType.INTEGER))).thenAnswer(i -> integers.get(i.getArgument(0)));
+        doAnswer(i -> { integers.put(i.getArgument(0), i.getArgument(2)); return null; })
+                .when(data).set(any(NamespacedKey.class), eq(PersistentDataType.INTEGER), anyInt());
+        doAnswer(i -> { integers.remove(i.getArgument(0)); return null; }).when(data).remove(any());
+        integers.put(new NamespacedKey(plugin.owner, "slideshow"), 300);
+        var slide = new Slideshow(plugin, null);
+        slide.set(player, painting, 0);
+        assertEquals(0, slide.seconds(painting));
+        assertEquals(300, new Slideshow(plugin, null).interval(painting));
     }
 
     @Test
@@ -173,7 +203,9 @@ class SlideshowPlaylistTest {
         verify(plugin.lang()).send(player, "playlist-empty");
         command("add", "minecraft:kebab");
         command("list", "minecraft:kebab");
-        verify(plugin.lang()).send(player, "playlist-list", "count", "1", "motifs", "minecraft:kebab");
+        verify(plugin.lang()).send(eq(player), eq("playlist-list"), eq("count"), eq("1"), eq("motifs"),
+                argThat((Object value) -> value instanceof net.kyori.adventure.text.Component c &&
+                        net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(c).contains("1. Kebab")));
         assertEquals(1, playlist.read(painting).size());
     }
 
@@ -248,13 +280,14 @@ class SlideshowPlaylistTest {
         when(painting.getArt()).thenReturn(current);
         when(painting.setArt(first, false)).thenReturn(false);
         when(painting.setArt(second, false)).thenReturn(true);
-        stored.put(new NamespacedKey(plugin, "slideshow-playlist"), missing ? "pack:missing" : "pack:first,pack:second");
+        stored.put(new NamespacedKey(plugin.owner, "slideshow-playlist"), missing ? "pack:missing" : "pack:first,pack:second");
         PaintingUndo undo = mock(PaintingUndo.class);
         for (var entry : Map.of("core", TestCore.api(), "playlist", playlist, "mode", Cycle.Mode.FIT, "excluded", Set.of(), "undo", undo).entrySet()) {
             var field = GalleryPlugin.class.getDeclaredField(entry.getKey());
             field.setAccessible(true);
             field.set(plugin, entry.getValue());
         }
+        doCallRealMethod().when(plugin).slideshowCandidates(painting, Cycle.Mode.SAME_SIZE);
         doCallRealMethod().when(plugin).advance(painting, Cycle.Mode.SAME_SIZE, shuffle, false);
         try (var statics = mockStatic(GalleryPlugin.class, CALLS_REAL_METHODS)) {
             statics.when(GalleryPlugin::arts).thenReturn(registry);

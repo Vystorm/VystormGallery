@@ -12,7 +12,7 @@
 - Painting brush: sneak + right-click a painting with a brush to pick up its motif, right-click other paintings to apply it.
 - Favourite motifs: shift-click a motif in the motif menu to mark it; your favourites come first, with a star, in every motif menu.
 - Texts in seven languages (`lang/en.yml`, `de`, `fr`, `it`, `pt_br`, `ru` and `zh_cn`) through the Vystorm Core language system; `config.yml` is editable in game with `/vadmin config`.
-- Needs [Vystorm Core](https://www.spigotmc.org/resources/139848/) 0.66.0 or newer (free). What the build checks: Java 21 bytecode (`--release 21`), compiled against the Paper API 1.21.11 and, in `compat1206` and `test1206`, against Paper 1.20.6. Use the Java version your server needs. Tested on Paper and Purpur 26.2, Paper 1.20.6 and Spigot 26.2.
+- Without Core, Lite mode keeps empty-hand painting selection: right-click and scroll, or sneak-click for one change. Menus, commands, custom artwork and settings require [Vystorm Core](https://www.spigotmc.org/resources/139848/) 0.66.0 or newer (free). What the build checks: Java 21 bytecode (`--release 21`), compiled against the Paper API 1.21.11 and, in `compat1206` and `test1206`, against Paper 1.20.6. Use the Java version your server needs. Tested on Paper and Purpur 26.2, Paper 1.20.6 and Spigot 26.2.
 
 ## Motif album (1.14.0)
 
@@ -45,7 +45,7 @@ Locks, region protection, excluded motifs, size mode and available wall space ar
 
 ## Slideshow playlists
 
-Build a themed slideshow for each painting. Choose a motif with the menu or brush, run `/vgallery playlist add`, and repeat for the other motifs. Start playback with `/vgallery slideshow 30`. `/vgallery playlist` shows the saved order; `remove` removes the current motif and `clear` returns to all allowed motifs. Up to 54 distinct motifs are stored on the painting and survive chunk unloads and restarts.
+Build a themed slideshow for each painting. Run `/vgallery playlist add kebab pool pack:harbour` to add several candidates directly. With no names, `add` uses the displayed motif. Start playback with `/vgallery slideshow 30`. `/vgallery playlist list [page]` shows the saved order; `remove` removes the current motif and `clear` returns to all allowed motifs. Up to 54 distinct motifs are stored on the painting and survive chunk unloads and restarts.
 
 Playback follows insertion order (or random order with `slideshow.shuffle`). Missing datapack motifs, excluded motifs, incompatible sizes and motifs that do not fit are skipped; if none can be shown, the painting stays unchanged. An empty playlist uses the normal slideshow selection. Editing a playlist does not start or stop playback or change the displayed motif. Stop playback while assembling a list if you want the selected motif to stay put. Locks and protection plugins are checked before accessing the list.
 
@@ -65,7 +65,7 @@ Paint your own pictures on maps and hang them in item frames.
 - **Only the artist paints** on an artwork; everyone else just sees it. The clicks of a painting artist never turn the frame or take the map out. With `painting.protect-frames` only the artist and staff take an artwork out of its frame, turn it or break its frame; explosions and mobs leave it hanging, and when the wall goes the frame drops without the map.
 - **Copies:** every map of an artwork shows the same picture. Get another map from My artworks. Other players may copy the map in a crafting table, crafter or cartography table only when the artist allows copies; locking and zooming an artwork map are always refused.
 - **Paint screen:** players whose game can show maps inside Vystorm Screens (Paper or Purpur with Core's screen pack, clients below 26.3) also get a paint screen with canvas and colours side by side (click or hold right to paint). Everyone else paints on the easel.
-- **Moderation:** `/vgallery report [reason]` while looking at an artwork. Staff (`vystormgallery.paint.moderate`) see reported artworks first in the review list (`/vgallery artworks review`) and can preview, hide (others see a striped canvas), lock, approve, delete (the picture is moved to `artworks/deleted`) and ban a player from painting with a reason. Every staff action writes one line to the console. With `painting.require-approval: true` new and changed artworks show only to their artist and staff until approved.
+- **Moderation:** `/vgallery report [reason]` while looking at an artwork. Staff (`vystormgallery.paint.moderate`) see reported artworks first in the review list (`/vgallery artworks review`) and can preview, hide (others see a striped canvas), lock, approve, delete (the picture is moved to `artworks/deleted`) and ban a player from painting with a reason. Every staff action writes one line to the console. With `painting.require-approval: true`, visitors see the last approved picture while the artist edits. Artists submit a finished revision from My artworks or `/vgallery artworks submit ID`. Staff can restore an archive with `/vgallery artworks restore UUID`.
 - **Limits:** `painting.max-per-player` (5) and `painting.max-total` (2000); `vystormgallery.paint.unlimited` has no per-player limit.
 - **Storage:** `artworks.yml` (names, artists, flags, reports, bans) and one indexed PNG per artwork in `artworks/` (the map colours stored exactly, 1 to 18 KB each, viewable in any image viewer). Files are written atomically; a damaged file is kept aside instead of being overwritten.
 - Console and automation: `/vgallery artworks [new NAME | brush | tools | list]`, staff: `review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans` (ID: the first characters of the artwork id).
@@ -75,6 +75,12 @@ Paint your own pictures on maps and hang them in item frames.
 | | |
 |---|---|
 | `/vgallery [menu]` | motif menu for the painting you look at, with lock, slideshow, playlist, random and undo buttons |
+| `/vgallery cancel` | restore the original motif during an active scroll selection |
+| `/vgallery autoselect` | toggle automatic placement selection for yourself |
+| `/vgallery transfer PLAYER` | transfer the painting you are looking at to an online player |
+| `/vgallery exhibitions move NAME FROM TO` | move a numbered stop in your exhibition |
+| `/vgallery exhibitions unpublish UUID REASON` | staff can withdraw a specific show and record why |
+| `/vgallery exhibitions next`, `skip`, `quiet`, `resume` | advance while facing the stop, skip an unavailable stop, toggle quiet guidance, or resume within 24 hours |
 | `/vgallery undo` | undo your last manual motif change on the painting you look at (`vystormgallery.use`) |
 | `/vgallery random` | random fitting motif |
 | `/vgallery <motif>` | hang a motif by name, e.g. `skull_and_roses` (tab completes) |
@@ -106,7 +112,7 @@ With Vystorm Core 0.74.0 or newer and Vystorm Protect, open **Plugins** in the a
 
 ## Switches
 
-Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied without a restart except `tutorial.enabled`): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`, `painting.enabled`, `painting.screen-editor.enabled`, `painting.protect-frames`, `painting.reports.enabled` and `painting.require-approval` (the only one off by default). A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
+Every feature has an on/off switch in `config.yml` (all on by default, listed in Vystorm Core's `/vadmin features`, applied on reload): `gallery.enabled` (the whole plugin), `scroll-mode.enabled`, `sneak-click-flips`, `resize.enabled`, `excluded-motifs.enabled`, `sound`, `action-bar.enabled`, `select-on-place`, `motif-menu.enabled`, `brush`, `favourites`, `lock.enabled`, `lock.protect-break`, `lock.protect-explosions`, `slideshow.enabled`, `slideshow.playlists.enabled`, `undo.enabled`, `album.enabled`, `album.rewards-enabled`, `exhibitions.enabled`, `tours.enabled`, `protection-check.enabled`, `rankings.enabled` (the exhibition rankings below), `tutorial.enabled`, `painting.enabled`, `painting.screen-editor.enabled`, `painting.protect-frames`, `painting.reports.enabled` and `painting.require-approval` (the only one off by default). A switched-off feature answers "This feature is switched off on this server."; locks, slideshows, playlists, albums, favourites and exhibitions stay saved.
 
 ## Placeholders
 

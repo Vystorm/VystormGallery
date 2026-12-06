@@ -14,9 +14,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ConfigurationSafetyTest {
     private GalleryPlugin plugin() {
-        var plugin = mock(GalleryPlugin.class);
-        when(plugin.getName()).thenReturn("VystormGallery");
-        when(plugin.namespace()).thenReturn("vystormgallery");
+        var plugin = GalleryTestPlugin.mockFullMode();
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
         return plugin;
     }
     private Object read(Object target, String name) throws Exception {
@@ -27,7 +27,7 @@ class ConfigurationSafetyTest {
     void nonFiniteDistancesFallBackToDefaults(double value) throws Exception {
         var plugin = plugin(); var slideshow = new Slideshow(plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface.DEFAULT);
         var config = new YamlConfiguration(); config.set("max-distance", value); config.set("slideshow.player-range", value);
-        when(plugin.getConfig()).thenReturn(config);
+        when(plugin.owner.getConfig()).thenReturn(config);
         GallerySafetyTest.field(plugin, "lock", mock(PaintingLock.class));
         GallerySafetyTest.field(plugin, "slideshow", slideshow);
         var load = GalleryPlugin.class.getDeclaredMethod("load"); load.setAccessible(true); load.invoke(plugin);
@@ -39,9 +39,9 @@ class ConfigurationSafetyTest {
         var plugin = plugin(); var slideshow = new Slideshow(plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface.DEFAULT);
         var painting = mock(Painting.class); var data = mock(PersistentDataContainer.class);
         when(painting.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(new NamespacedKey(plugin, "slideshow"), PersistentDataType.INTEGER)).thenReturn(3600);
+        when(data.get(new NamespacedKey(plugin.owner, "slideshow"), PersistentDataType.INTEGER)).thenReturn(3600);
         UUID id = UUID.randomUUID(); var server = mock(Server.class);
-        when(plugin.getServer()).thenReturn(server); when(server.getEntity(id)).thenReturn(painting);
+        when(plugin.owner.getServer()).thenReturn(server); when(server.getEntity(id)).thenReturn(painting);
         var due = (Map<UUID, Long>) read(slideshow, "due"); due.put(id, System.currentTimeMillis() + 3_600_000);
         var config = new YamlConfiguration(); config.set("min-seconds", 1); config.set("max-seconds", 5);
         long start = System.currentTimeMillis(); slideshow.load(config);

@@ -23,7 +23,7 @@ import org.bukkit.map.MapView;
  */
 final class ArtworkMaps {
     /** What a canvas currently shows. */
-    enum Shown { PICTURE, HIDDEN, PENDING, DELETED, NOTHING }
+    enum Shown { PICTURE, PUBLISHED, HIDDEN, PENDING, DELETED, NOTHING }
 
     private final ArtworkStore store;
     private final Predicate<Player> moderator;
@@ -86,8 +86,9 @@ final class ArtworkMaps {
         if (artwork == null) return Shown.DELETED;
         if (artwork.hidden) return Shown.HIDDEN;
         if (approvalRequired.getAsBoolean() && !artwork.approved) {
-            if (viewer == null) return Shown.PENDING;
-            return viewer.getUniqueId().equals(artwork.artist) || moderator.test(viewer) ? Shown.PICTURE : Shown.PENDING;
+            Shown publicVersion = artwork.publishedSnapshot ? Shown.PUBLISHED : Shown.PENDING;
+            if (viewer == null) return publicVersion;
+            return viewer.getUniqueId().equals(artwork.artist) || moderator.test(viewer) ? Shown.PICTURE : publicVersion;
         }
         return Shown.PICTURE;
     }
@@ -149,12 +150,12 @@ final class ArtworkMaps {
         return view;
     }
 
-    void preview(Player moderatorPlayer, Artwork artwork) {
+    void preview(Player moderatorPlayer, Artwork artwork, UUID reporter) {
         if (preview == null) return;
-        preview.choose(moderatorPlayer.getUniqueId(), artwork == null ? null : artwork.id);
+        preview.choose(moderatorPlayer.getUniqueId(), artwork == null ? null : artwork.id, reporter);
     }
 
-    void forget(UUID player) { if (preview != null) preview.choose(player, null); }
+    void forget(UUID player) { if (preview != null) preview.choose(player, null, null); }
 
     private void attachPreview(MapView view) {
         if (preview != null && view.getRenderers().contains(preview)) return;
@@ -174,7 +175,7 @@ final class ArtworkMaps {
             case HIDDEN -> ((x + y) / 8) % 2 == 0 ? (byte) 26 : (byte) 25;     // grey stripes
             case PENDING -> ((x + y) / 8) % 2 == 0 ? (byte) 34 : (byte) 33;    // light stripes
             case DELETED, NOTHING -> (byte) 34;                                 // white
-            case PICTURE -> PaintPalette.WHITE;
+            case PICTURE, PUBLISHED -> PaintPalette.WHITE;
         };
     }
 
@@ -182,7 +183,7 @@ final class ArtworkMaps {
     static void draw(MapCanvas canvas, Shown shown, PaintCanvas pixels, int[] rect) {
         int x0 = rect == null ? 0 : rect[0], y0 = rect == null ? 0 : rect[1];
         int x1 = rect == null ? PaintCanvas.SIZE : Math.min(PaintCanvas.SIZE, x0 + rect[2]), y1 = rect == null ? PaintCanvas.SIZE : Math.min(PaintCanvas.SIZE, y0 + rect[3]);
-        byte[] source = shown == Shown.PICTURE && pixels != null ? pixels.pixels() : null;
+        byte[] source = (shown == Shown.PICTURE || shown == Shown.PUBLISHED) && pixels != null ? pixels.pixels() : null;
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++)
                 canvas.setPixel(x, y, source != null ? source[y * PaintCanvas.SIZE + x] : patternPixel(shown, x, y));
@@ -203,7 +204,7 @@ final class ArtworkMaps {
         @Override
         public void render(MapView map, MapCanvas canvas, Player player) {
             Shown shown = maps.shown(artwork, isContextual() ? player : null);
-            PaintCanvas pixels = shown == Shown.PICTURE ? maps.pixels(artwork) : null;
+            PaintCanvas pixels = shown == Shown.PUBLISHED ? maps.store.publishedPixels(maps.store.get(artwork)) : shown == Shown.PICTURE ? maps.pixels(artwork) : null;
             int version = pixels == null ? 0 : pixels.version();
             State before = canvases.get(canvas);
             if (before != null && before.shown() == shown && before.version() == version) return;
@@ -218,7 +219,7 @@ final class ArtworkMaps {
                 Player viewer = state.viewer() == null ? null : Bukkit.getPlayer(state.viewer());
                 if (isContextual() && viewer == null) continue;
                 Shown shown = maps.shown(artwork, viewer);
-                PaintCanvas pixels = shown == Shown.PICTURE ? maps.pixels(artwork) : null;
+                PaintCanvas pixels = shown == Shown.PUBLISHED ? maps.store.publishedPixels(maps.store.get(artwork)) : shown == Shown.PICTURE ? maps.pixels(artwork) : null;
                 draw(entry.getKey(), shown, pixels, shown == state.shown() ? rect : null);
                 entry.setValue(new State(state.viewer(), shown, pixels == null ? 0 : pixels.version()));
             }
@@ -228,18 +229,21 @@ final class ArtworkMaps {
     /** The moderators' preview map: every viewer sees the artwork they chose in the review list (others: white). */
     static final class PreviewRenderer extends MapRenderer {
         private final ArtworkMaps maps;
-        private final Map<UUID, UUID> chosen = new HashMap<>();
+        private record Selection(UUID art, UUID reporter) {}
+        private final Map<UUID, Selection> chosen = new HashMap<>();
         private final Map<MapCanvas, int[]> drawn = new WeakHashMap<>();
 
         PreviewRenderer(ArtworkMaps maps) { super(true); this.maps = maps; }
 
-        void choose(UUID viewer, UUID artwork) { if (artwork == null) chosen.remove(viewer); else chosen.put(viewer, artwork); }
+        void choose(UUID viewer, UUID artwork, UUID reporter) { if (artwork == null) chosen.remove(viewer); else chosen.put(viewer, new Selection(artwork, reporter)); }
 
         @Override
         public void render(MapView map, MapCanvas canvas, Player player) {
-            UUID artwork = player == null ? null : chosen.get(player.getUniqueId());
-            PaintCanvas pixels = artwork == null ? null : maps.pixels(artwork);
-            int[] key = {artwork == null ? 0 : artwork.hashCode(), pixels == null ? -1 : pixels.version()};
+            Selection selection = player == null ? null : chosen.get(player.getUniqueId());
+            Artwork artwork = selection == null ? null : maps.store.get(selection.art());
+            PaintCanvas pixels = artwork == null || !maps.moderator.test(player) ? null : selection.reporter() == null
+                    ? maps.store.reviewPixels(artwork) : maps.store.reviewPixels(artwork, selection.reporter());
+            int[] key = {System.identityHashCode(pixels), pixels == null ? -1 : pixels.version()};
             int[] before = drawn.get(canvas);
             if (before != null && before[0] == key[0] && before[1] == key[1]) return;
             draw(canvas, pixels == null ? Shown.NOTHING : Shown.PICTURE, pixels, null);

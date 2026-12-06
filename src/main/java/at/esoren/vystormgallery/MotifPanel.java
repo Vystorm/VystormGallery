@@ -28,6 +28,10 @@ final class MotifPanel {
         }
     }
     interface Actions {
+        void hub(Player p);
+        default String slideshowStatus(Player p, UUID painting) { return ""; }
+        boolean filtered(Player p);
+        void filter(Player p, UUID id);
         /** {@code /vgallery playlist <action>} for the entry {@code motif} (null: the current motif). */
         Result playlist(Player player, UUID painting, String action, String motif);
         /** {@code /vgallery random} on this painting. */
@@ -47,6 +51,7 @@ final class MotifPanel {
     private final Map<UUID, String> listed = new HashMap<>();
 
     void forget(UUID player) { selected.remove(player); pages.remove(player); listed.remove(player); }
+    void firstPage(UUID player) { forget(player); pages.put(player, 0); }
     Panel render(PanelContext ctx, Overview o, Actions actions) {
         UUID player = ctx.player().getUniqueId();
         String choice = selected.getOrDefault(player, o.current());
@@ -98,7 +103,7 @@ final class MotifPanel {
                     .onChange((a, value) -> refresh(a, actions.lock(a.player(), o.painting(), value))));
             if (o.slideshow()) settings.children(
                     Ui.toggle("slideshow", ctx.text("panel.slideshow-name")).value(o.seconds() > 0)
-                            .description(ctx.text("panel.slideshow-desc"))
+                            .description(ctx.text("panel.slideshow-desc") + " " + actions.slideshowStatus(ctx.player(), o.painting()))
                             .onChange((a, value) -> refresh(a, actions.slideshow(a.player(), o.painting(), value))),
                     Ui.number("interval", ctx.text("panel.interval")).range(o.minSeconds(), o.maxSeconds(), 1)
                             .value(o.seconds() > 0 ? o.seconds() : o.defaultSeconds()).decimals(0).disabled(o.seconds() == 0)
@@ -110,6 +115,11 @@ final class MotifPanel {
             tabs.tab("settings", ctx.text("panel.settings"), settings);
         }
         if (o.playlist() != null) tabs.tab("playlist", ctx.text("panel.playlist"), playlist(ctx, o, actions, listedSelected, selectListed));
+        tabs.tab("browse-tools", ctx.text("qol.hub"), Ui.col().children(
+                Ui.button("hub").label(ctx.text("qol.hub")).onClick(a -> { a.closeAndThen(actions::hub); return Result.ok(); }),
+                Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter")).onClick(a -> {
+                    a.closeAndThen(p -> actions.filter(p, o.painting())); return Result.ok();
+                })));
         Panel result = Panel.page(ctx.text("menu-title", "count", o.rows().size())).subtitle(ctx.text("panel.pick-motif"))
                 .icon(Ui.item(Material.PAINTING)).size(Panel.Size.LARGE).child(tabs)
                 .footer(Ui.button("previous").label(ctx.text("menu-previous", "page", Math.max(1, page), "pages", pages)).icon(Ui.item(Material.ARROW)).ghost()
@@ -157,7 +167,7 @@ final class MotifPanel {
                         .tooltip(ctx.text("panel.playlist-add-desc")).disabled(p.currentListed() || entries.size() >= p.max())
                         .onClick(a -> refresh(a, actions.playlist(a.player(), o.painting(), "add", null))),
                 Ui.button("playlist-clear").label(ctx.text("panel.playlist-clear")).icon(Ui.item(Material.TNT)).danger()
-                        .disabled(entries.isEmpty()).confirm(ctx.text("panel.playlist-clear"), ctx.text("panel.playlist-clear-confirm"))
+                        .disabled(entries.isEmpty()).confirm(ctx.text("panel.playlist-clear"), ctx.text("panel.playlist-clear-confirm", "count", entries.size()))
                         .onClick(a -> refresh(a, actions.playlist(a.player(), o.painting(), "clear", null))));
         return Ui.col().gap(8).children(Ui.text(ctx.text("panel.playlist-desc")), Ui.row().gap(8).children(list, detail), tools);
     }

@@ -125,9 +125,9 @@ class SwitchesTest {
     }
 
     private GalleryPlugin plugin(Feature... off) throws Exception {
-        GalleryPlugin plugin = mock(GalleryPlugin.class);
-        when(plugin.namespace()).thenReturn("vystormgallery");
-        when(plugin.getName()).thenReturn("VystormGallery");
+        GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
         Lang lang = mock(Lang.class);
         field(plugin, "lang", lang);
         when(plugin.lang()).thenReturn(lang);
@@ -267,7 +267,7 @@ class SwitchesTest {
         field(plugin, "core", core);
         field(plugin, "slideshow", new Slideshow(plugin, PlatformCompatInterface.DEFAULT));
         YamlConfiguration config = new YamlConfiguration();
-        when(plugin.getConfig()).thenReturn(config);
+        when(plugin.owner.getConfig()).thenReturn(config);
         when(plugin.readConfig()).thenReturn(true); // config.yml parsed
         call(plugin, "load", new Class<?>[0]);
         verify(commands, never()).refresh();
@@ -283,26 +283,26 @@ class SwitchesTest {
 
     @Test void givenLockSwitchesOff_whenALockedPaintingBreaks_thenNothingStopsIt() {
         for (boolean on : List.of(true, false)) {
-            GalleryPlugin gallery = mock(GalleryPlugin.class);
+            GalleryPlugin gallery = GalleryTestPlugin.mockFullMode();
             gallery.flags = GalleryFlags.NONE;
-        when(gallery.namespace()).thenReturn("vystormgallery");
-            when(gallery.getName()).thenReturn("VystormGallery");
-            when(gallery.namespace()).thenReturn("vystormgallery");
-            when(gallery.isEnabled()).thenReturn(true);
+        when(gallery.owner.namespace()).thenReturn("vystormgallery");
+            when(gallery.owner.getName()).thenReturn("VystormGallery");
+            when(gallery.owner.namespace()).thenReturn("vystormgallery");
+            when(gallery.owner.isEnabled()).thenReturn(true);
             when(gallery.lang()).thenReturn(mock(Lang.class));
             PaintingLock lock = new PaintingLock(gallery, mock(PlatformCompatInterface.class));
             lock.switches(on, on, on);
             Painting painting = painting();
             when(painting.getPersistentDataContainer().get(any(), any(PersistentDataType.class))).thenReturn(UUID.randomUUID().toString());
             EventStageTesting stages = EventStageTesting.detached();
-            stages.handle(gallery, HangingBreakEvent.class, Vystorm.vystorm_core._coreMethods.eventRegulator.EventStage.PROTECT, lock::onBreak);
+            stages.handle(gallery.owner, HangingBreakEvent.class, Vystorm.vystorm_core._coreMethods.eventRegulator.EventStage.PROTECT, lock::onBreak);
             assertEquals(on, stages.fire(new HangingBreakEvent(painting, HangingBreakEvent.RemoveCause.EXPLOSION)).isCancelled());
         }
     }
 
     @Test void givenSlideshowOff_whenReadByThePlugin_thenTheSlideshowIsOff() {
-        GalleryPlugin gallery = mock(GalleryPlugin.class);
-        when(gallery.namespace()).thenReturn("vystormgallery");
+        GalleryPlugin gallery = GalleryTestPlugin.mockFullMode();
+        when(gallery.owner.namespace()).thenReturn("vystormgallery");
         Slideshow show = new Slideshow(gallery, mock(PlatformCompatInterface.class));
         show.load(null);
         assertTrue(show.enabled());
@@ -315,7 +315,7 @@ class SwitchesTest {
             GalleryPlugin plugin = plugin(off);
             YamlConfiguration config = new YamlConfiguration();
             config.set("tours.enabled", off != Feature.TOURS);
-            when(plugin.getConfig()).thenReturn(config);
+            when(plugin.owner.getConfig()).thenReturn(config);
             GuidedTours tours = new GuidedTours(plugin, Vystorm.vystorm_core._coreMethods.dataStorage.AtomicFilesInterface.DEFAULT,
                     mock(ExhibitionStore.class), dir.resolve("tours-" + off + ".yml"));
             assertFalse(tours.enabled(), off.name());
@@ -324,7 +324,7 @@ class SwitchesTest {
             verify(lang(plugin)).send(player, "feature-off");
         }
         GalleryPlugin on = plugin();
-        when(on.getConfig()).thenReturn(new YamlConfiguration());
+        when(on.owner.getConfig()).thenReturn(new YamlConfiguration());
         assertTrue(new GuidedTours(on, Vystorm.vystorm_core._coreMethods.dataStorage.AtomicFilesInterface.DEFAULT, mock(ExhibitionStore.class), dir.resolve("t.yml")).enabled());
     }
 
@@ -334,7 +334,7 @@ class SwitchesTest {
         Player player = player();
         when(player.isOnline()).thenReturn(true);
         assertTrue(plugin.mayInteract(player, painting()));
-        verify(plugin, never()).getServer();
+        verify(plugin.owner, never()).getServer();
     }
 
     @Test void givenActionBarOff_whenAMotifChanges_thenNoInfoLineIsShown() throws Exception {
@@ -375,17 +375,20 @@ class SwitchesTest {
 
     @Test void givenTutorialOff_whenThePluginStarts_thenNoTutorialIsRegistered() throws Exception {
         for (boolean enabled : List.of(true, false)) {
-            GalleryPlugin plugin = mock(GalleryPlugin.class);
-        when(plugin.namespace()).thenReturn("vystormgallery");
-        when(plugin.getName()).thenReturn("VystormGallery");
+            GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
             API core = mock(API.class);
             field(plugin, "core", core);
             YamlConfiguration config = new YamlConfiguration();
+            var gui = mock(Vystorm.vystorm_core._uiMethods.autoGui.GuiInteface.class);
+            when(core.gui()).thenReturn(gui);
             config.set("tutorial.enabled", enabled);
-            when(plugin.getConfig()).thenReturn(config);
+            when(plugin.owner.getConfig()).thenReturn(config);
             doCallRealMethod().when(plugin).registerTutorial();
             plugin.registerTutorial();
-            verify(core, times(enabled ? 1 : 0)).registerTutorial(plugin);
+            verify(core, times(enabled ? 1 : 0)).registerTutorial(plugin.owner);
+            verify(gui, times(enabled ? 0 : 1)).unregisterMenu(plugin.owner, "tutorial");
         }
     }
 

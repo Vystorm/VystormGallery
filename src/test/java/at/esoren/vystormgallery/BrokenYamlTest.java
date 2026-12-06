@@ -23,14 +23,14 @@ class BrokenYamlTest {
     @TempDir Path dir;
 
     private GalleryPlugin plugin() throws Exception {
-        GalleryPlugin plugin = mock(GalleryPlugin.class, CALLS_REAL_METHODS);
+        GalleryPlugin plugin = GalleryTestPlugin.mockFullMode(CALLS_REAL_METHODS);
         File configFile = dir.resolve("config.yml").toFile();
         AtomicReference<FileConfiguration> config = new AtomicReference<>(new YamlConfiguration());
-        doReturn(dir.toFile()).when(plugin).getDataFolder();
-        doReturn(Logger.getLogger("BrokenYamlTest")).when(plugin).getLogger();
-        doAnswer(call -> config.get()).when(plugin).getConfig();
-        doAnswer(call -> { config.set(bukkitLoad(configFile)); return null; }).when(plugin).reloadConfig();
-        doAnswer(call -> { config.get().save(configFile); return null; }).when(plugin).saveConfig();
+        doReturn(dir.toFile()).when(plugin.owner).getDataFolder();
+        doReturn(Logger.getLogger("BrokenYamlTest")).when(plugin.owner).getLogger();
+        doAnswer(call -> config.get()).when(plugin.owner).getConfig();
+        doAnswer(call -> { config.set(bukkitLoad(configFile)); return null; }).when(plugin.owner).reloadConfig();
+        doAnswer(call -> { config.get().save(configFile); return null; }).when(plugin.owner).saveConfig();
         field(plugin, "lang", mock(Lang.class));
         return plugin;
     }
@@ -46,7 +46,7 @@ class BrokenYamlTest {
         Path config = Files.writeString(dir.resolve("config.yml"), BROKEN);
         GalleryPlugin plugin = plugin();
         assertFalse(plugin.readConfig());
-        verify(plugin, never()).saveConfig();
+        verify(plugin.owner, never()).saveConfig();
         assertArrayEquals(BROKEN.getBytes(), Files.readAllBytes(config));
     }
 
@@ -59,7 +59,7 @@ class BrokenYamlTest {
         when(admin.hasPermission(anyString())).thenReturn(true);
         plugin.handle(admin, "vgallery", "reload");
         assertArrayEquals(BROKEN.getBytes(), Files.readAllBytes(config));
-        verify(plugin, never()).reloadConfig();
+        verify(plugin.owner, never()).reloadConfig();
         Field distance = GalleryPlugin.class.getDeclaredField("maxDistance");
         distance.setAccessible(true);
         assertEquals(12d, distance.get(plugin), "last good settings");

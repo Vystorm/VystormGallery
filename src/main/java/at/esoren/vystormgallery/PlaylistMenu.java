@@ -32,17 +32,16 @@ import org.bukkit.inventory.ItemStack;
 final class PlaylistMenu implements InventoryHolder {
     static final int PER_PAGE = 45;
     /** Offsets in the bottom row. */
-    static final int PREVIOUS = 0, BACK = 1, ADD = 3, CLEAR = 5, CANCEL = 6, NEXT = 8;
+    static final int PREVIOUS = 0, BACK = 1, ADD = 3, CLEAR = 5, NEXT = 8;
 
     private final UUID painting;
     private final int page, pages, bottom;
-    private final boolean confirming;
     private final List<String> keys = new ArrayList<>();
     private final Map<Integer, String> buttons = new HashMap<>();
     private Inventory inventory;
 
-    private PlaylistMenu(UUID painting, int page, int pages, int bottom, boolean confirming) {
-        this.painting = painting; this.page = page; this.pages = pages; this.bottom = bottom; this.confirming = confirming;
+    private PlaylistMenu(UUID painting, int page, int pages, int bottom) {
+        this.painting = painting; this.page = page; this.pages = pages; this.bottom = bottom;
     }
 
     @Override
@@ -54,11 +53,11 @@ final class PlaylistMenu implements InventoryHolder {
     static int size(int entriesOnPage) { return Math.clamp((entriesOnPage + 8) / 9 * 9 + 9, 18, 54); }
 
     static Inventory build(PlatformCompatInterface platform, Lang lang, Player player, UUID painting, List<String> entries, String current,
-                           Registry<Art> registry, int requestedPage, boolean confirmClear) {
+                           Registry<Art> registry, int requestedPage) {
         int pages = pages(entries.size()), page = Math.clamp(requestedPage, 0, pages - 1);
         int from = page * PER_PAGE, to = Math.min(entries.size(), from + PER_PAGE);
         int size = size(to - from), bottom = size - 9;
-        PlaylistMenu holder = new PlaylistMenu(painting, page, pages, bottom, confirmClear && !entries.isEmpty());
+        PlaylistMenu holder = new PlaylistMenu(painting, page, pages, bottom);
         Inventory inventory = platform.createInventory(holder, size, lang.component(player, "menu-playlist-title",
                 "count", Integer.toString(entries.size()), "max", Integer.toString(SlideshowPlaylist.MAX)));
         holder.inventory = inventory;
@@ -89,10 +88,7 @@ final class PlaylistMenu implements InventoryHolder {
         holder.put(bottom + ADD, "add", MotifMenu.button(platform, lang, player, listed ? Material.GRAY_DYE : Material.LIME_DYE, "menu-playlist-add",
                 listed ? "playlist-duplicate" : "menu-playlist-add-lore"));
         if (!entries.isEmpty()) {
-            if (holder.confirming) {
-                holder.put(bottom + CLEAR, "clear", MotifMenu.button(platform, lang, player, Material.TNT, "menu-playlist-clear-confirm", "menu-playlist-clear-confirm-lore"));
-                holder.put(bottom + CANCEL, "cancel", MotifMenu.button(platform, lang, player, Material.LIME_DYE, "menu-playlist-keep", "menu-playlist-keep-lore"));
-            } else holder.put(bottom + CLEAR, "ask-clear", MotifMenu.button(platform, lang, player, Material.BARRIER, "menu-playlist-clear", "menu-playlist-clear-lore"));
+            holder.put(bottom + CLEAR, "ask-clear", MotifMenu.button(platform, lang, player, Material.BARRIER, "menu-playlist-clear", "menu-playlist-clear-lore"));
         }
         return inventory;
     }

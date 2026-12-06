@@ -1,11 +1,11 @@
-scroll-hint: "<gold>Scroll to flip through <yellow>{count}</yellow> motifs <gray>– right-click to keep"
+scroll-hint: "Scroll through {count} candidates where wall space allows. Look away or right-click to keep. · /vgallery cancel"
 changed: "<gold>🖼 <yellow>{art}</yellow> <gray>{size} · {pos}/{total}"
 kept: "<green>Painting kept: <yellow>{art}"
 ended: "<gray>Painting selection ended."
 no-options: "<gray>No other motif fits here."
 denied: "<red>You lack permission for this."
 reloaded: "<green>Vystorm Gallery reloaded ({count} motifs known)."
-usage: "<gray>/{label} [menu] | random | (motif name) | lock | slideshow | reload | undo | playlist"
+usage: "<gray>/{label} [motif | menu | random | lock | slideshow | reload | undo | playlist | album | exhibitions | artworks | report | help]"
 brush-lore: "<gray>Motif: <yellow>{art}</yellow> – right-click a painting to apply"
 brush-copied: "<green>Brush holds <yellow>{art}</yellow>. Right-click another painting to apply it."
 brush-empty: "<gray>Sneak + right-click a painting with the brush to pick up its motif."
@@ -23,7 +23,7 @@ locked: "<green>Painting locked. Only you can change or break it now."
 unlocked: "<gray>Painting unlocked."
 locked-by: "<red>This painting is locked by <yellow>{owner}</yellow>."
 feature-off: "<gray>This feature is switched off on this server."
-slideshow-on: "<green>Slideshow started: a new motif every <yellow>{time}</yellow>."
+slideshow-on: "<green>Slideshow interval · <yellow>{time}</yellow>"
 slideshow-off: "<gray>Slideshow stopped."
 slideshow-usage: "<gray>/{label} slideshow (seconds, e.g. 30 or 5m) | off"
 menu-lock: "<yellow>Lock painting"
@@ -60,7 +60,7 @@ playlist-removed: "<green>Current motif removed. An empty playlist uses all allo
 
 commands:
   vgallery:
-    description: "Paintings: motif menu, random motif, motif by name, lock and slideshow"
+    description: "Open the Gallery, or choose a motif when looking at a painting."
     aliases: []
     args:
       motif: MOTIF
@@ -79,6 +79,11 @@ commands:
         name: menu
         aliases: []
         description: "Motif menu of the painting you look at"
+      change:
+        name: change
+        description: "Choose a fitting motif by name or preview."
+        args:
+          motif: MOTIF
       random:
         name: random
         aliases: []
@@ -87,6 +92,15 @@ commands:
         name: undo
         aliases: []
         description: "Undo your last motif change on the painting you look at"
+      cancel:
+        name: cancel
+        description: "Cancel motif selection"
+      autoselect:
+        name: autoselect
+        description: "Toggle automatic selection"
+      transfer:
+        name: transfer
+        description: "Transfer painting ownership"
       lock:
         name: lock
         aliases: []
@@ -172,6 +186,11 @@ menu-playlist-keep-lore: "<gray>Click: cancel"
 
 # Free feature release: exhibitions
 exhibitions:
+  edit-caption: "Edit caption"
+  end-tour: "End tour"
+  result-empty: "Add a painting before publishing."
+  result-target: "Look at the painting you want to add."
+  remove-hint: "Click to edit the caption. Shift-click to remove."
   previous: "Previous page"
   next: "Next page"
   name-prompt: "Exhibition name: 1–24 letters, numbers, _ or -"
@@ -185,7 +204,6 @@ exhibitions:
   description-prompt: "Description (240 characters maximum)"
   loaded: "Painting is currently loaded"
   unloaded: "Painting is unloaded or no longer present; showing saved information"
-  remove-hint: "Shift-click: remove; changing paintings resets votes"
   view-hint: "Visit these coordinates to see the original painting"
   back: "Back to exhibitions"
   add: "Add the painting you are looking at"
@@ -199,7 +217,7 @@ exhibitions:
   result-saved: "<green>Exhibition saved."
   result-missing: "<red>Exhibition not found."
   result-denied: "<red>You cannot perform this action on this exhibition or painting."
-  result-invalid: "<red>Invalid or duplicate name/text, or no paintings to publish."
+  result-invalid: "<red>Invalid or duplicate name/text."
   result-limit: "<red>Limit: {exhibitions} exhibitions per player, {paintings} paintings per exhibition."
   result-unavailable: "<red>Exhibition storage is unavailable; changes were not saved."
   usage: "/vgallery exhibitions [create NAME | open NAME | add NAME | title NAME TEXT | description NAME TEXT | caption NAME TEXT | tour NAME | stop-tour | publish NAME | hide NAME | delete NAME]"
@@ -266,12 +284,13 @@ panel:
   playlist-add: "Add this motif"
   playlist-add-desc: "Appends the current motif of the painting to the playlist."
   playlist-clear: "Clear list"
-  playlist-clear-confirm: "Clear the whole playlist? The slideshow then uses all allowed motifs again."
+  playlist-clear-confirm: "({count}) Clear the whole playlist? The slideshow then uses all allowed motifs again."
   random: "Random"
   random-desc: "Hangs a random motif that fits the wall."
   undo: "Undo"
   undo-desc: "Brings back the motif before your last change."
 switches:
+  album-rewards: "Award configured XP and commands for completed motif groups"
   gallery: "The whole plugin: paintings, menus, slideshows and tours"
   scroll: "Scroll mode: right-click a painting and scroll"
   sneak-flip: "Sneak and right-click flips one motif"
@@ -294,9 +313,10 @@ switches:
   tours: "Guided tours through exhibitions"
   protection-check: "Ask protection plugins before a change"
   rankings: "Rankings gallery:votes and gallery:paintings for boards and placeholders (needs Vystorm Core 0.67.0)"
-  tutorial: "Tutorial in the main menu (needs a restart)"
+  tutorial: "Tutorial in the main menu"
   painting: "Painting in game: artworks on maps, the easel and My artworks"
   paint-screen: "Paint screen for clients that show maps in Vystorm Screens"
+  paint-frame-map: "Turn an empty map placed in an empty item frame into a blank artwork"
   paint-protect: "Only the artist and staff take an artwork out of its frame"
   paint-reports: "Players report artworks to the staff"
   paint-approval: "New and changed artworks wait for staff approval"
@@ -311,6 +331,7 @@ placeholder:
   touring: "true or false: the player is on a tour"
 feature-needs: "<red>This needs “{name}” ({switch}), which is switched off on this server."
 switch-names:
+  album-rewards: "Album rewards"
   gallery: "Gallery"
   scroll: "Scroll mode"
   sneak-flip: "Sneak-click flip"
@@ -336,6 +357,7 @@ switch-names:
   tutorial: "Tutorial"
   painting: "Painting"
   paint-screen: "Paint screen"
+  paint-frame-map: "Empty maps as canvases"
   paint-protect: "Artwork frame protection"
   paint-reports: "Artwork reports"
   paint-approval: "Artwork approval"
@@ -348,9 +370,18 @@ rankings:
     label: "Paintings on show"
     description: "Paintings shown in a player's published exhibitions"
 paint:
+  state-published-draft: "Approved picture visible; edits awaiting approval"
+  submit: "Submit revision for review"
+  slide-candidates: "Alternative motifs before wall fit: {count}"
+  slide-paused: "Paused in this area · {count} alternatives"
+  result-pending: "Save pending. Gallery will retry."
+  review-hold: "Reports hold {name} for review. Removable works: {works}."
+  tour-unavailable: "Stop unavailable. Skip without reward: /vgallery exhibitions skip"
+  tour-resume: "Resume within 24 hours: /vgallery exhibitions resume"
+  tour-advance: "Look at the artwork and advance with /vgallery exhibitions next"
   brush-name: "<gold>Paintbrush"
   brush-lore-hold: "<gray>Hold right on your artwork: paint"
-  brush-lore-left: "<gray>Left click: one dot · sneak + left: undo"
+  brush-lore-left: "Hold right for lines and rectangles. Sneak + left undoes."
   brush-lore-menu: "<gray>Sneak + right click: tools and colours"
   brush-lore-scroll: "<gray>Sneak + mouse wheel: next tool"
   canvas-name: "<gold>Artwork: {name}"
@@ -364,6 +395,7 @@ paint:
   mirror-on: "mirror "
   created: "<green>New artwork <yellow>{name}</yellow> is in your inventory."
   created-hint: "<gray>Hang the map in an item frame, hold the paintbrush, look at it and hold the right mouse button. Sneak + right click opens the colours."
+  framed-hint: "<gray>Get a paintbrush with /vgallery artworks brush, then hold right-click on the canvas to paint."
   created-pending: "<gray>Hang the map in an item frame and paint it with the brush. Others see it once the staff approved it."
   brush-given: "<green>Here is your paintbrush."
   copy-given: "<green>Another map of <yellow>{name}</yellow> is in your inventory."
@@ -382,7 +414,7 @@ paint:
   redone: "<green>Redone. <gray>{steps} more steps can be redone."
   cleared: "<green>{name} is blank again. <gray>Undo brings the picture back."
   reported: "<green>Thank you: <yellow>{name}</yellow> was reported to the staff."
-  report-wait: "<gray>Please wait a few seconds before the next report."
+  report-wait: "Wait {seconds}s before reporting again."
   report-duplicate: "<gray>You already reported this artwork, or it is your own."
   report-notice: "<gold>Artwork report: <yellow>{name}</yellow> by {artist}, reported by {reporter} ({count} reports). <gray>/vgallery artworks review"
   preview-shown: "<green>The preview map shows <yellow>{name}</yellow> by {artist} (only to you)."
@@ -392,7 +424,7 @@ paint:
   screen-hint: "<gray>Click or hold right on the canvas to paint, click a colour below it."
   screen-close: "Close"
   screen-status: "<gold>{tool}</gold> <gray>{colour} {mirror}"
-  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans"
+  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID [confirm] | ban PLAYER REASON | unban PLAYER | bans"
   unknown-artwork: "<red>No artwork with the id <yellow>{id}</yellow> (the first 4 or more characters are enough)."
   unknown-player: "<red>No player <yellow>{player}</yellow> is online or known as an artist."
   list-head: "<gold>Artworks of {player}: {count}"
@@ -403,10 +435,10 @@ paint:
   ban-done: "<green>{player} may no longer paint."
   unban-done: "<green>{player} may paint again."
   moderated-hide: "<green>{name} by {artist} is hidden now."
-  moderated-show: "<green>{name} by {artist} is shown again."
+  moderated-show: "{name} · {artist} · {state}"
   moderated-lock: "<green>{name} by {artist} is locked now."
   moderated-unlock: "<green>{name} by {artist} is unlocked."
-  moderated-approve: "<green>{name} by {artist} is approved and visible to everyone."
+  moderated-approve: "Approved · {name} · {artist} · {state}"
   moderated-dismiss: "<green>The reports on {name} by {artist} were dismissed."
   moderated-delete: "<green>{name} by {artist} was deleted."
   result-saved: "<green>Saved."
@@ -562,3 +594,15 @@ area-flag:
   paint-artworks-desc: "Players cannot paint on canvases here."
   guided-tours: "Guided tours"
   guided-tours-desc: "Players cannot start a guided tour here."
+
+qol:
+  hub: "Gallery"
+  hub-lore: "Open the album, exhibitions and artworks"
+  report: "Report {name} by {artist}"
+  reason: "Reason (optional)"
+  remove: "Remove {motif} at {x}, {y}, {z}? All votes will reset. Removing the last painting makes the show private."
+  delete: "Delete {name} by {artist} ({id})?"
+  console-delete: "To delete {name} by {artist}, run /vgallery artworks delete {id} confirm"
+  filter: "Filter by name"
+  clear-filter: "Clear filter"
+  filter-prompt: "Enter part of a name"

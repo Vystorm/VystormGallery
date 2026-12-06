@@ -1,12 +1,12 @@
 # Italiano — UTF-8. Keep keys, placeholders and formatting tokens unchanged.
-scroll-hint: <gold>Scorrere per sfogliare <yellow>{count}</yellow> motivi <gray>– fare clic con il tasto destro per mantenere
+scroll-hint: "{count} motivi candidati secondo lo spazio. Scorri, distogli lo sguardo o fai clic destro per tenere. · /vgallery cancel"
 changed: <gold>🖼 <yellow>{art}</yellow> <gray>{size} · {pos}/{total}
 kept: '<green>Pittura tenuta: <yellow>{art}'
 ended: <gray>La selezione di pittura è finita.
 no-options: <gray>Nessun altro motivo si adatta qui.
 denied: <red>Ti manca il permesso.
 reloaded: <green>Vystorm Galleria ricaricata ({count} motivi conosciuti).
-usage: <gray>/{label} [menu] | random | (nome motif) | lock | slideshow | reload | undo | playlist
+usage: "<gray>/{label} [motivo | menu | random | lock | slideshow | reload | undo | playlist | album | exhibitions | artworks | report | help]"
 brush-lore: '<gray>Motif: <yellow>{art}</yellow> – fare clic con il pulsante destro del mouse su un dipinto da applicare'
 brush-copied: <green>Destinazioni del pennello <yellow>{art}</yellow>. Fare clic con il pulsante destro del mouse su un altro
   dipinto per applicarlo.
@@ -26,7 +26,7 @@ locked: <green>Pittura chiusa. Solo tu puoi cambiarlo o spezzarlo ora.
 unlocked: <gray>Dipingere sbloccato.
 locked-by: <red>Questo dipinto è bloccato da <yellow>{owner}</yellow>.
 feature-off: "<gray>Questa funzione è disattivata su questo server."
-slideshow-on: '<green>Slideshow iniziato: un nuovo motivo ogni <yellow>{time}</yellow>.'
+slideshow-on: "<green>Intervallo della presentazione · <yellow>{time}</yellow>"
 slideshow-off: <gray>Slideshow si e' fermato.
 slideshow-usage: <gray>/{label} slideshow (secondi, e.g. 30 o 5m)
 menu-lock: <yellow>Blocco pittura
@@ -57,7 +57,7 @@ playlist-missing: <gray>Il motivo attuale non è nella playlist.
 playlist-removed: <green>Il motivo attuale è stato rimosso. Una playlist vuota utilizza tutti i motivi consentiti.
 commands:
   vgallery:
-    description: 'Dipinti: menu motivo, motivo casuale, motivo per nome, blocco e presentazione'
+    description: "Apri la galleria o scegli un motivo guardando un dipinto."
     aliases: []
     args:
       motif: MOTIF
@@ -76,6 +76,11 @@ commands:
         name: menu
         aliases: []
         description: Menù Motif del dipinto si guarda
+      change:
+        name: change
+        description: "Scegli un motivo adatto per nome o anteprima."
+        args:
+          motif: MOTIF
       random:
         name: random
         aliases: []
@@ -84,6 +89,15 @@ commands:
         name: undo
         aliases: []
         description: Annulla il tuo ultimo cambiamento di motivo sul dipinto che guardi
+      cancel:
+        name: cancel
+        description: "Annulla selezione"
+      autoselect:
+        name: autoselect
+        description: "Alterna selezione automatica"
+      transfer:
+        name: transfer
+        description: "Trasferisci il quadro"
       lock:
         name: lock
         aliases: []
@@ -168,6 +182,11 @@ menu-playlist-keep-lore: "<gray>Clic: annulla"
 
 # Free feature release: exhibitions
 exhibitions:
+  edit-caption: "Modifica didascalia"
+  end-tour: "Termina visita"
+  result-empty: "Aggiungi un dipinto prima di pubblicare."
+  result-target: "Guarda il dipinto da aggiungere."
+  remove-hint: "Clic per modificare la didascalia. Maiusc-clic per rimuovere."
   previous: "Pagina precedente"
   next: "Pagina successiva"
   name-prompt: "Nome della mostra: 1–24 lettere, numeri, _ o -"
@@ -181,7 +200,6 @@ exhibitions:
   description-prompt: "Descrizione (massimo 240 caratteri)"
   loaded: "Dipinto attualmente caricato"
   unloaded: "Dipinto non caricato o rimosso; informazioni salvate"
-  remove-hint: "Maiusc-clic: rimuovi; cambiare dipinti azzera i voti"
   view-hint: "Visita queste coordinate per vedere l’originale"
   back: "Torna alle mostre"
   add: "Aggiungi il dipinto che stai guardando"
@@ -195,7 +213,7 @@ exhibitions:
   result-saved: "<green>Mostra salvata."
   result-missing: "<red>Mostra non trovata."
   result-denied: "<red>Azione non consentita su questa mostra o dipinto."
-  result-invalid: "<red>Nome/testo non valido o duplicato, oppure nessun dipinto da pubblicare."
+  result-invalid: "<red>Nome/testo non valido o duplicato."
   result-limit: "<red>Limite: {exhibitions} mostre per giocatore, {paintings} dipinti per mostra."
   result-unavailable: "<red>Archivio non disponibile; modifiche non salvate."
   usage: "/vgallery exhibitions [create NOME | open NOME | add NOME | title NOME TESTO | description NOME TESTO | caption NOME TESTO | tour NOME | stop-tour | publish NOME | hide NOME | delete NOME]"
@@ -262,12 +280,13 @@ panel:
   playlist-add: "Aggiungi"
   playlist-add-desc: "Aggiunge il motivo attuale del quadro in fondo alla playlist."
   playlist-clear: "Svuota lista"
-  playlist-clear-confirm: "Svuotare tutta la playlist? La presentazione usa poi di nuovo tutti i motivi consentiti."
+  playlist-clear-confirm: "({count}) Svuotare tutta la playlist? La presentazione usa poi di nuovo tutti i motivi consentiti."
   random: "Casuale"
   random-desc: "Appende un motivo casuale adatto alla parete."
   undo: "Annulla"
   undo-desc: "Riporta il motivo di prima dell'ultima modifica."
 switches:
+  album-rewards: "Assegna i premi configurati per i gruppi di motivi completati"
   gallery: "L'intero plugin: quadri, menu, presentazioni e visite"
   scroll: "Modalità scorrimento: clic destro su un quadro e rotellina"
   sneak-flip: "Accovacciato e clic destro cambia un motivo"
@@ -290,9 +309,10 @@ switches:
   tours: "Visite guidate delle mostre"
   protection-check: "Chiedere ai plugin di protezione prima di un cambio"
   rankings: "Classifiche gallery:votes e gallery:paintings per tavole e segnaposto (richiede Vystorm Core 0.67.0)"
-  tutorial: "Tutorial nel menu principale (serve un riavvio)"
+  tutorial: "Tutorial nel menu principale"
   painting: "Pittura nel gioco: opere sulle mappe, il cavalletto e Le mie opere"
   paint-screen: "Schermata di pittura per i client che mostrano le mappe in Vystorm Screens"
+  paint-frame-map: "Trasforma una mappa vuota inserita in una cornice vuota in una tela"
   paint-protect: "Solo l'artista e lo staff staccano un'opera dalla sua cornice"
   paint-reports: "I giocatori segnalano le opere allo staff"
   paint-approval: "Le opere nuove e modificate attendono l'approvazione dello staff"
@@ -307,6 +327,7 @@ placeholder:
   touring: "true o false: il giocatore è in visita"
 feature-needs: "<red>Questo richiede «{name}» ({switch}), che è disattivato su questo server."
 switch-names:
+  album-rewards: "Premi per la collezione"
   gallery: "Galleria"
   scroll: "Modalità scorrimento"
   sneak-flip: "Cambio con clic accovacciato"
@@ -332,6 +353,7 @@ switch-names:
   tutorial: "Tutorial"
   painting: "Pittura"
   paint-screen: "Schermata pittura"
+  paint-frame-map: "Mappe vuote come tele"
   paint-protect: "Protezione cornici opere"
   paint-reports: "Segnalazioni opere"
   paint-approval: "Approvazione opere"
@@ -344,9 +366,18 @@ rankings:
     label: "Dipinti esposti"
     description: "Dipinti mostrati nelle mostre pubblicate di un giocatore"
 paint:
+  state-published-draft: "Immagine approvata visibile, modifiche in attesa"
+  submit: "Invia la revisione"
+  slide-candidates: "Altri motivi prima della verifica spazio: {count}"
+  slide-paused: "In pausa in questa zona · {count} varianti"
+  result-pending: "Salvataggio in attesa. Nuovo tentativo automatico."
+  review-hold: "{name} in revisione. Opere eliminabili: {works}."
+  tour-unavailable: "Tappa non disponibile. Salta senza premio: /vgallery exhibitions skip"
+  tour-resume: "Riprendi entro 24 ore: /vgallery exhibitions resume"
+  tour-advance: "Guarda il quadro e usa /vgallery exhibitions next"
   brush-name: "<gold>Pennello"
   brush-lore-hold: "<gray>Tieni premuto il tasto destro sulla tua opera: dipingi"
-  brush-lore-left: "<gray>Clic sinistro: un punto · furtivo + sinistro: annulla"
+  brush-lore-left: "Tieni premuto il destro per linee e rettangoli. Accovacciati e clicca a sinistra per annullare."
   brush-lore-menu: "<gray>Furtivo + clic destro: strumenti e colori"
   brush-lore-scroll: "<gray>Furtivo + rotellina: strumento successivo"
   canvas-name: "<gold>Opera: {name}"
@@ -360,6 +391,7 @@ paint:
   mirror-on: "specchio "
   created: "<green>La nuova opera <yellow>{name}</yellow> è nel tuo inventario."
   created-hint: "<gray>Appendi la mappa in una cornice, tieni il pennello, guardala e tieni premuto il tasto destro. Furtivo + clic destro apre i colori."
+  framed-hint: "<gray>Ottieni un pennello con /vgallery artworks brush, poi tieni premuto il tasto destro sulla tela per dipingere."
   created-pending: "<gray>Appendi la mappa in una cornice e dipingila con il pennello. Gli altri la vedranno quando lo staff l'avrà approvata."
   brush-given: "<green>Ecco il tuo pennello."
   copy-given: "<green>Un'altra mappa di <yellow>{name}</yellow> è nel tuo inventario."
@@ -378,7 +410,7 @@ paint:
   redone: "<green>Ripristinato. <gray>Si possono ripristinare ancora {steps} passaggi."
   cleared: "<green>{name} è di nuovo vuota. <gray>Annulla riporta l'immagine."
   reported: "<green>Grazie: <yellow>{name}</yellow> è stata segnalata allo staff."
-  report-wait: "<gray>Attendi qualche secondo prima della prossima segnalazione."
+  report-wait: "Attendi ancora {seconds} s."
   report-duplicate: "<gray>Hai già segnalato quest'opera, oppure è tua."
   report-notice: "<gold>Segnalazione di un'opera: <yellow>{name}</yellow> di {artist}, segnalata da {reporter} ({count} segnalazioni). <gray>/vgallery artworks review"
   preview-shown: "<green>La mappa di anteprima mostra <yellow>{name}</yellow> di {artist} (solo per te)."
@@ -388,7 +420,7 @@ paint:
   screen-hint: "<gray>Fai clic o tieni premuto destro sulla tela per dipingere, fai clic su un colore sotto di essa."
   screen-close: "Chiudi"
   screen-status: "<gold>{tool}</gold> <gray>{colour} {mirror}"
-  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans"
+  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID [confirm] | ban PLAYER REASON | unban PLAYER | bans"
   unknown-artwork: "<red>Nessuna opera con l'id <yellow>{id}</yellow> (bastano i primi 4 o più caratteri)."
   unknown-player: "<red>Nessun giocatore <yellow>{player}</yellow> è online o noto come artista."
   list-head: "<gold>Opere di {player}: {count}"
@@ -399,10 +431,10 @@ paint:
   ban-done: "<green>{player} non può più dipingere."
   unban-done: "<green>{player} può di nuovo dipingere."
   moderated-hide: "<green>{name} di {artist} ora è nascosta."
-  moderated-show: "<green>{name} di {artist} è di nuovo visibile."
+  moderated-show: "{name} · {artist} · {state}"
   moderated-lock: "<green>{name} di {artist} ora è bloccata."
   moderated-unlock: "<green>{name} di {artist} è sbloccata."
-  moderated-approve: "<green>{name} di {artist} è approvata e visibile a tutti."
+  moderated-approve: "Approvato · {name} · {artist} · {state}"
   moderated-dismiss: "<green>Le segnalazioni su {name} di {artist} sono state archiviate."
   moderated-delete: "<green>{name} di {artist} è stata eliminata."
   result-saved: "<green>Salvato."
@@ -558,3 +590,15 @@ area-flag:
   paint-artworks-desc: "Qui i giocatori non possono dipingere sulle tele."
   guided-tours: "Visite guidate"
   guided-tours-desc: "Qui i giocatori non possono iniziare una visita guidata."
+
+qol:
+  hub: "Galleria"
+  hub-lore: "Apri album, mostre e opere"
+  report: "Segnala {name} di {artist}"
+  reason: "Motivo (facoltativo)"
+  remove: "Rimuovere {motif} in {x}, {y}, {z}? Tutti i voti saranno azzerati. Una mostra vuota diventa privata."
+  delete: "Eliminare {name} di {artist} ({id})?"
+  console-delete: "Per eliminare {name} di {artist}, usa /vgallery artworks delete {id} confirm"
+  filter: "Filtra per nome"
+  clear-filter: "Cancella filtro"
+  filter-prompt: "Inserisci parte del nome"

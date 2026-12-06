@@ -1,12 +1,12 @@
 # Русский — UTF-8. Keep keys, placeholders and formatting tokens unchanged.
-scroll-hint: <gold>Scroll to Flip Through скачать <yellow>{count}</yellow> мотивы <gray>Правый клик, чтобы сохранить
+scroll-hint: "Вариантов: {count}. Учитывается место на стене. Листайте, отведите взгляд или нажмите ПКМ для выбора. · /vgallery cancel"
 changed: <gold>🖼 <yellow>{art}</yellow> <gray>{size} · {pos}/{total}
 kept: '<green>Сохраняется живопись: <yellow>{art}'
 ended: <gray>Выбор картин закончился.
 no-options: <gray>Никакой другой мотив здесь не подходит.
 denied: <red>У вас нет на это разрешения.
 reloaded: <green>Vystorm Галерея перезагружена (известен {count} мотив).
-usage: <gray>/{label} [menu] | random | (имя мотива) | lock | slideshow | reload | undo | playlist
+usage: "<gray>/{label} [мотив | menu | random | lock | slideshow | reload | undo | playlist | album | exhibitions | artworks | report | help]"
 brush-lore: '<gray>Мотив: <yellow>{art}</yellow> - щелкните правой кнопкой мыши картину, чтобы применить'
 brush-copied: <green>Кисточка держит <yellow>{art}</yellow>. Нажмите правой кнопкой мыши другую картину, чтобы применить ее.
 brush-empty: <gray>Присядьте + щелкните правой кнопкой мыши картину, чтобы подобрать ее мотив.
@@ -24,7 +24,7 @@ locked: <green>Картина закрыта. Только вы можете и�
 unlocked: <gray>Картина открыта.
 locked-by: <red>Эта картина заперта <yellow>{owner}</yellow>.
 feature-off: "<gray>Эта функция выключена на этом сервере."
-slideshow-on: '<green>Слайд-шоу началось: новый мотив каждого <yellow>{time}</yellow>.'
+slideshow-on: "<green>Интервал слайд-шоу · <yellow>{time}</yellow>"
 slideshow-off: <gray>Слайдшоу остановилось.
 slideshow-usage: <gray>/{label} слайд-шоу (секунды, e.g). 30 или 5 м
 menu-lock: <yellow>Замковая живопись
@@ -55,7 +55,7 @@ playlist-missing: <gray>Нынешний мотив отсутствует в п
 playlist-removed: <green>Нынешний мотив снят. Пустой плейлист использует все разрешенные мотивы.
 commands:
   vgallery:
-    description: 'Картины: меню мотивов, случайный мотив, мотив по имени, блокировка и слайд-шоу'
+    description: "Открыть галерею или выбрать мотив, глядя на картину."
     aliases: []
     args:
       motif: MOTIF
@@ -74,6 +74,11 @@ commands:
         name: menu
         aliases: []
         description: Мотив меню картины, на которую вы смотрите
+      change:
+        name: change
+        description: "Выберите подходящую картину по названию или эскизу."
+        args:
+          motif: MOTIF
       random:
         name: random
         aliases: []
@@ -82,6 +87,15 @@ commands:
         name: undo
         aliases: []
         description: Отмените свой последний мотив на картине, на которую вы смотрите
+      cancel:
+        name: cancel
+        description: "Отменить выбор"
+      autoselect:
+        name: autoselect
+        description: "Переключить автовыбор"
+      transfer:
+        name: transfer
+        description: "Передать картину"
       lock:
         name: lock
         aliases: []
@@ -166,6 +180,11 @@ menu-playlist-keep-lore: "<gray>Клик: отмена"
 
 # Free feature release: exhibitions
 exhibitions:
+  edit-caption: "Изменить подпись"
+  end-tour: "Завершить экскурсию"
+  result-empty: "Перед публикацией добавьте картину."
+  result-target: "Посмотрите на картину, которую хотите добавить."
+  remove-hint: "Щелчок — изменить подпись. Shift-щелчок — убрать."
   previous: "Предыдущая страница"
   next: "Следующая страница"
   name-prompt: "Имя выставки: 1–24 латинские буквы, цифры, _ или -"
@@ -179,7 +198,6 @@ exhibitions:
   description-prompt: "Описание (до 240 символов)"
   loaded: "Картина сейчас загружена"
   unloaded: "Картина не загружена или удалена; показаны сохранённые сведения"
-  remove-hint: "Shift-клик: убрать; изменение картин сбрасывает голоса"
   view-hint: "Посетите эти координаты, чтобы увидеть оригинал"
   back: "К выставкам"
   add: "Добавить картину перед вами"
@@ -193,7 +211,7 @@ exhibitions:
   result-saved: "<green>Выставка сохранена."
   result-missing: "<red>Выставка не найдена."
   result-denied: "<red>Это действие с выставкой или картиной запрещено."
-  result-invalid: "<red>Неверное или повторное имя/текст, либо нет картин для публикации."
+  result-invalid: "<red>Неверное или повторное имя/текст."
   result-limit: "<red>Лимит: {exhibitions} выставок на игрока, {paintings} картин на выставку."
   result-unavailable: "<red>Хранилище недоступно; изменения не сохранены."
   usage: "/vgallery exhibitions [create ИМЯ | open ИМЯ | add ИМЯ | title ИМЯ ТЕКСТ | description ИМЯ ТЕКСТ | caption ИМЯ ТЕКСТ | tour ИМЯ | stop-tour | publish ИМЯ | hide ИМЯ | delete ИМЯ]"
@@ -260,12 +278,13 @@ panel:
   playlist-add: "Добавить мотив"
   playlist-add-desc: "Добавляет текущий мотив картины в конец плейлиста."
   playlist-clear: "Очистить"
-  playlist-clear-confirm: "Очистить весь плейлист? Слайд-шоу снова будет использовать все разрешённые мотивы."
+  playlist-clear-confirm: "({count}) Очистить весь плейлист? Слайд-шоу снова будет использовать все разрешённые мотивы."
   random: "Случайно"
   random-desc: "Вешает случайный мотив, подходящий к стене."
   undo: "Отменить"
   undo-desc: "Возвращает мотив, который был до последнего изменения."
 switches:
+  album-rewards: "Выдавать настроенные награды за полные группы мотивов"
   gallery: "Весь плагин: картины, меню, слайд-шоу и экскурсии"
   scroll: "Режим прокрутки: правый клик по картине и колесо мыши"
   sneak-flip: "Присесть и правый клик меняет один мотив"
@@ -288,9 +307,10 @@ switches:
   tours: "Экскурсии по выставкам"
   protection-check: "Спрашивать плагины защиты перед сменой"
   rankings: "Рейтинги gallery:votes и gallery:paintings для досок и плейсхолдеров (нужен Vystorm Core 0.67.0)"
-  tutorial: "Обучение в главном меню (нужен перезапуск)"
+  tutorial: "Обучение в главном меню"
   painting: "Рисование в игре: картины на картах, мольберт и «Мои картины»"
   paint-screen: "Экран рисования для клиентов, которые показывают карты в Vystorm Screens"
+  paint-frame-map: "Превращать пустую карту в чистый холст при размещении в пустой рамке"
   paint-protect: "Снять картину с рамки могут только её автор и администрация"
   paint-reports: "Игроки жалуются администрации на картины"
   paint-approval: "Новые и изменённые картины ждут одобрения администрации"
@@ -305,6 +325,7 @@ placeholder:
   touring: "true или false: игрок на экскурсии"
 feature-needs: "<red>Для этого нужна функция «{name}» ({switch}), а она отключена на этом сервере."
 switch-names:
+  album-rewards: "Награды альбома"
   gallery: "Галерея"
   scroll: "Режим прокрутки"
   sneak-flip: "Смена кликом сидя"
@@ -330,6 +351,7 @@ switch-names:
   tutorial: "Обучение"
   painting: "Рисование"
   paint-screen: "Экран рисования"
+  paint-frame-map: "Пустые карты как холсты"
   paint-protect: "Защита рамок картин"
   paint-reports: "Жалобы на картины"
   paint-approval: "Одобрение картин"
@@ -342,9 +364,18 @@ rankings:
     label: "Картины на выставках"
     description: "Картины в опубликованных выставках игрока"
 paint:
+  state-published-draft: "Одобренная версия видна, изменения ожидают проверки"
+  submit: "Отправить версию на проверку"
+  slide-candidates: "Вариантов до проверки места: {count}"
+  slide-paused: "Остановлено в этой области · вариантов: {count}"
+  result-pending: "Ожидание повторного сохранения."
+  review-hold: "{name} на проверке. Можно удалить: {works}."
+  tour-unavailable: "Остановка недоступна. Пропустить без награды: /vgallery exhibitions skip"
+  tour-resume: "Продолжить в течение 24 часов: /vgallery exhibitions resume"
+  tour-advance: "Посмотрите на работу и введите /vgallery exhibitions next"
   brush-name: "<gold>Кисть"
   brush-lore-hold: "<gray>Зажми правую кнопку на своей картине: рисовать"
-  brush-lore-left: "<gray>Левая кнопка: одна точка · красться + левая: отменить"
+  brush-lore-left: "Удерживайте ПКМ для линий и прямоугольников. Присесть + ЛКМ отменяет."
   brush-lore-menu: "<gray>Красться + правая кнопка: инструменты и цвета"
   brush-lore-scroll: "<gray>Красться + колесо мыши: следующий инструмент"
   canvas-name: "<gold>Картина: {name}"
@@ -358,6 +389,7 @@ paint:
   mirror-on: "зеркало "
   created: "<green>Новая картина <yellow>{name}</yellow> лежит в твоём инвентаре."
   created-hint: "<gray>Повесь карту в рамку, возьми кисть, посмотри на карту и зажми правую кнопку мыши. Красться + правая кнопка открывает цвета."
+  framed-hint: "<gray>Получи кисть командой /vgallery artworks brush и зажми правую кнопку мыши, глядя на холст, чтобы рисовать."
   created-pending: "<gray>Повесь карту в рамку и рисуй кистью. Другие увидят её, когда администрация её одобрит."
   brush-given: "<green>Вот твоя кисть."
   copy-given: "<green>Ещё одна карта картины <yellow>{name}</yellow> лежит в твоём инвентаре."
@@ -376,7 +408,7 @@ paint:
   redone: "<green>Возвращено. <gray>Можно вернуть ещё шагов: {steps}."
   cleared: "<green>{name} снова чистая. <gray>Отмена вернёт рисунок."
   reported: "<green>Спасибо: на <yellow>{name}</yellow> отправлена жалоба администрации."
-  report-wait: "<gray>Подожди несколько секунд перед следующей жалобой."
+  report-wait: "Подождите ещё {seconds} с."
   report-duplicate: "<gray>Ты уже жаловался на эту картину, или она твоя."
   report-notice: "<gold>Жалоба на картину: <yellow>{name}</yellow>, автор {artist}, жалоба от {reporter} (жалоб: {count}). <gray>/vgallery artworks review"
   preview-shown: "<green>Карта предпросмотра показывает <yellow>{name}</yellow>, автор {artist} (только тебе)."
@@ -386,7 +418,7 @@ paint:
   screen-hint: "<gray>Нажми или зажми правую кнопку на холсте, чтобы рисовать, под ним выбери цвет."
   screen-close: "Закрыть"
   screen-status: "<gold>{tool}</gold> <gray>{colour} {mirror}"
-  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans"
+  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID [confirm] | ban PLAYER REASON | unban PLAYER | bans"
   unknown-artwork: "<red>Нет картины с id <yellow>{id}</yellow> (хватит первых 4 или больше символов)."
   unknown-player: "<red>Игрока <yellow>{player}</yellow> нет онлайн, и он не известен как автор."
   list-head: "<gold>Картины игрока {player}: {count}"
@@ -397,10 +429,10 @@ paint:
   ban-done: "<green>{player} больше не может рисовать."
   unban-done: "<green>{player} снова может рисовать."
   moderated-hide: "<green>{name}, автор {artist}, теперь скрыта."
-  moderated-show: "<green>{name}, автор {artist}, снова видна."
+  moderated-show: "{name} · {artist} · {state}"
   moderated-lock: "<green>{name}, автор {artist}, теперь заблокирована."
   moderated-unlock: "<green>{name}, автор {artist}, разблокирована."
-  moderated-approve: "<green>{name}, автор {artist}, одобрена и видна всем."
+  moderated-approve: "Одобрено · {name} · {artist} · {state}"
   moderated-dismiss: "<green>Жалобы на {name}, автор {artist}, закрыты."
   moderated-delete: "<green>{name}, автор {artist}, удалена."
   result-saved: "<green>Сохранено."
@@ -556,3 +588,15 @@ area-flag:
   paint-artworks-desc: "Здесь игроки не могут рисовать на холстах."
   guided-tours: "Экскурсии"
   guided-tours-desc: "Здесь игроки не могут начинать экскурсии."
+
+qol:
+  hub: "Галерея"
+  hub-lore: "Открыть альбом, выставки и работы"
+  report: "Пожаловаться на {name} автора {artist}"
+  reason: "Причина (необязательно)"
+  remove: "Убрать {motif} в {x}, {y}, {z}? Все голоса сбросятся. Пустая выставка станет частной."
+  delete: "Удалить {name} автора {artist} ({id})?"
+  console-delete: "Чтобы удалить {name} автора {artist}, введите /vgallery artworks delete {id} confirm"
+  filter: "Фильтр по имени"
+  clear-filter: "Сбросить фильтр"
+  filter-prompt: "Введите часть имени"

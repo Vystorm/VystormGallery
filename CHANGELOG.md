@@ -1,3 +1,31 @@
+## 1.24.3 — 2026-12-06
+
+- Place an empty map in an empty item frame to start a blank artwork of your own. The frame shows the canvas immediately, and a chat hint explains how to get a paintbrush. Admins can turn this off with the “Empty maps as canvases” switch.
+- Looking away ends scroll selection and keeps the last motif. The next wheel movement selects a hotbar slot again.
+- Use `/gallery change [motif]` or `/vgallery change [motif]` while facing a painting. Complete a fitting name or click a preview in the screen picker. Players without the screen pack get a chest picker. Changes respect protection and support undo.
+
+## 1.24.2 — 2026-12-04
+
+- Paint Tools names its target before clearing. The colour picker waits for release, and artists keep their brush settings and per-artwork undo history when reconnecting.
+- Unreadable pictures are protected from editing. Failed saves are retried. Staff can restore an archived artwork, inspect the reported picture, browse approval and report queues, and page through individual reports.
+- Public maps keep their approved picture while the artist edits and submits a revision. The setup wizard offers immediate display, staff approval or disabling custom maps.
+- Exhibitions accept framed Gallery art and Unicode names. Captions belong to individual shows. Owners can reorder stops, moderators can unpublish a show, and repaired indexes can be reloaded.
+- Tours support quiet guidance, visitor-controlled stops, skipping unavailable stops and resuming within 24 hours. A tour that skips a stop pays no completion reward.
+- The album counts currently collectible motifs, lists missing titles, and records placements even when scroll selection is off. Collection and rewards have separate setup choices.
+- Players can cancel motif selection, toggle automatic selection, transfer a painting, and add named motifs directly to a playlist. Paused slideshows remember their interval. Playlist listings are paginated.
+- The tutorial menu responds to reload. Brush motif copies preserve unrelated lore, and canvas copy restrictions explain blocked recipes.
+
+## 1.24.1 — 2026-12-03
+
+- Open `/vgallery` away from a painting to visit your album, exhibitions or artworks, return to the main menu, or report a framed artwork. Both motif pickers link to the Gallery.
+- Search motifs and exhibitions by name. Visitors can open and tour public shows by command, and choose the owner when names match. Owners can edit a stop’s caption from the exhibition. Visitors can end a tour from the browser.
+- Removing an exhibition painting, clearing a playlist and deleting an artwork now ask for confirmation. Console artwork deletion requires the full ID followed by `confirm`.
+- Tab completion offers eligible motifs, accessible exhibitions and staff moderation targets. Paint Tools has a Back button, and exhibitions explain missing painting targets and empty shows.
+
+## 1.24.0 — 2026-12-03
+
+- Gallery now starts even when Vystorm Core is missing or older than 0.66.0. Players can still right-click a painting with an empty hand and scroll through motifs that fit, or sneak-click to change it once. Install Core 0.66.0 or newer for menus, commands, custom artwork and settings.
+
 ## 1.23.0 — 2026-11-29
 
 - With Vystorm Core 0.74.0 or newer and Vystorm Protect, the Plugins section of each area's menu lets you control motif changes, painting locks, slideshow playback, canvas painting and guided tour starts. Without these integrations, Gallery works as before.

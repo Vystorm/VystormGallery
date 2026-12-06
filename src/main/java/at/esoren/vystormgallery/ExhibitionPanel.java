@@ -15,6 +15,11 @@ final class ExhibitionPanel {
         Overview { paintings = List.copyOf(paintings); }
     }
     interface Actions {
+        void caption(Player p, UUID id, UUID stop, int page);
+        boolean touring(Player p);
+        void stop(Player p);
+        boolean filtered(Player p);
+        void filter(Player p);
         boolean allowed(Player player, UUID exhibition);
         Result change(Player player, UUID exhibition, String action, String value);
         void open(Player player, UUID exhibition);
@@ -58,10 +63,15 @@ final class ExhibitionPanel {
         Ui.Form create = Ui.form("create", ctx.text("exhibitions.create"))
                 .child(Ui.input("name", ctx.text("exhibitions.name-prompt")).maxLength(24))
                 .onSubmit((a, values) -> MotifPanel.refresh(a, actions.change(a.player(), null, "create", value(values, "name"))));
+        Ui.Button search = Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter")).onClick(a -> {
+            a.closeAndThen(actions::filter); return Result.ok();
+        });
         Panel panel = Panel.page(ctx.text("exhibitions.title")).subtitle(ctx.text("exhibitions.description"))
                 .icon(Ui.item(Material.PAINTING)).size(Panel.Size.LARGE)
                 .child(Ui.tabs("exhibition-tabs").tab("browse", ctx.text("panel.browse"), Ui.row().gap(8).children(list, detail))
-                        .tab("create", ctx.text("exhibitions.create"), create));
+                        .tab("create", ctx.text("exhibitions.create"), create)).footer(search);
+        if (actions.touring(ctx.player())) panel.footer(Ui.button("end-tour").label(ctx.text("exhibitions.end-tour"))
+                .onClick(a -> { actions.stop(a.player()); a.refresh(); return Result.ok(); }));
         return footer(ctx, panel, page, pages, turn);
     }
     static Panel detail(PanelContext ctx, Overview o, String selected, int requestedPage, Actions actions,
@@ -77,6 +87,8 @@ final class ExhibitionPanel {
         if (chosen != null) {
             detail.children(Ui.heading(chosen.motif()), Ui.kv().id("painting-stats").row(ctx.text("panel.location"), chosen.location()),
                     Ui.badge(ctx.text(chosen.loaded() ? "exhibitions.loaded" : "exhibitions.unloaded")));
+            if (o.owner()) detail.child(Ui.button("edit-caption").label(ctx.text("exhibitions.edit-caption"))
+                    .onClick(a -> { a.closeAndThen(p -> actions.caption(p, e.id(), chosen.id(), page)); return Result.ok(); }));
             if (o.owner()) detail.child(Ui.button("remove").label(ctx.text("panel.remove")).icon(Ui.item(Material.BARRIER)).danger()
                     .confirm(ctx.text("panel.remove"), ctx.text("panel.remove-confirm"))
                     .onClick(a -> MotifPanel.refresh(a, actions.change(a.player(), e.id(), "remove", chosen.id().toString()))));
@@ -107,6 +119,8 @@ final class ExhibitionPanel {
                 .onClick(a -> { a.closeAndThen(p -> actions.open(p, null)); return Result.ok(); }));
         if (o.tour()) panel.footer(Ui.button("tour").label(ctx.text("exhibitions.tour")).icon(Ui.item(Material.COMPASS)).primary()
                 .onClick(a -> { a.closeAndThen(p -> actions.tour(p, e.id())); return Result.ok(); }));
+        if (actions.touring(ctx.player())) panel.footer(Ui.button("end-tour").label(ctx.text("exhibitions.end-tour"))
+                .onClick(a -> { actions.stop(a.player()); a.refresh(); return Result.ok(); }));
         return footer(ctx, panel, page, pages, turn);
     }
     private static Ui.Form edit(PanelContext ctx, Actions actions, Entry e, String action, String label, String value, int max) {

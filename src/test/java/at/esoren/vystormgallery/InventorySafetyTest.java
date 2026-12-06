@@ -16,7 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class InventorySafetyTest {
     @ParameterizedTest @ValueSource(strings = {"motifs", "exhibitions", "playlist"})
     void inventoryActionsRunAfterClickAndDiscardClosedOrOfflineViews(String kind) throws Exception {
-        GalleryPlugin plugin = mock(GalleryPlugin.class);
+        GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
         TaskGroup tasks = mock(TaskGroup.class); when(plugin.tasks()).thenReturn(tasks);
         List<Runnable> queued = new ArrayList<>();
         doAnswer(i -> { queued.add(i.getArgument(1)); return null; }).when(tasks).later(eq(1L), any());
@@ -42,8 +42,8 @@ class InventorySafetyTest {
             verifyAction = () -> verify(plugin).choose(player, painting, "minecraft:kebab");
         } else if (kind.equals("playlist")) {
             UUID painting = UUID.randomUUID();
-            var constructor = PlaylistMenu.class.getDeclaredConstructor(UUID.class, int.class, int.class, int.class, boolean.class);
-            constructor.setAccessible(true); var holder = constructor.newInstance(painting, 0, 1, 9, false);
+            var constructor = PlaylistMenu.class.getDeclaredConstructor(UUID.class, int.class, int.class, int.class);
+            constructor.setAccessible(true); var holder = constructor.newInstance(painting, 0, 1, 9);
             GallerySafetyTest.field(holder, "inventory", inventory);
             var keys = PlaylistMenu.class.getDeclaredField("keys"); keys.setAccessible(true);
             ((List<String>) keys.get(holder)).add("minecraft:kebab");

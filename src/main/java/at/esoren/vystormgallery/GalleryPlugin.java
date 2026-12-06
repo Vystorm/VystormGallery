@@ -4,6 +4,8 @@ import Vystorm.vystorm_core.API;
 import Vystorm.vystorm_core.CoreApi;
 import Vystorm.vystorm_core._coreMethods.eventRegulator.EventStage;
 import Vystorm.vystorm_core._coreMethods.eventRegulator.EventStages;
+import Vystorm.vystorm_core.compat.dialog.DialogButton;
+import Vystorm.vystorm_core.compat.dialog.DialogRequest;
 import Vystorm.vystorm_core.commands.Arg;
 import Vystorm.vystorm_core.commands.CommandSpec;
 import Vystorm.vystorm_core.lang.Lang;
@@ -43,8 +45,12 @@ import org.bukkit.plugin.java.JavaPlugin;
  * that fits the wall; right-click again to keep it. Sneak + right-click flips one motif without entering scroll mode.
  * Protection plugins are respected because the click runs after them and is ignored when they cancel it.
  */
-public final class GalleryPlugin extends JavaPlugin implements Listener {
-    private record Session(UUID painting, long lastActive) {}
+public final class GalleryPlugin implements Listener {
+    final JavaPlugin owner;
+
+    GalleryPlugin(JavaPlugin owner) { this.owner = owner; }
+
+    private record Session(UUID painting, long lastActive, Art original, Art last) {}
 
     private final Map<UUID, Session> sessions = new HashMap<>();
     private final PaintingUndo undo = new PaintingUndo();
@@ -72,12 +78,13 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private GalleryPanels galleryPanels;
     /** True while {@link #mayInteract} asks the protection plugins, so our own click handlers stay out of it. */
     private boolean probing;
+    final BrowserFilter motifFilter = new BrowserFilter();
     private ExhibitionStore exhibitionStore;
     /** Every feature switch as read in load(); null (= all on) until then and in tests that build the plugin by hand. */
     private Feature.Switches switches;
 
     /** Minimum Vystorm Core: placeholders through api.placeholders(). */
-    static final String MIN_CORE = "0.66.0";
+    static final String MIN_CORE = GalleryBootstrap.MIN_CORE;
 
     /** Whether a feature (and gallery.enabled) is on; static so menus and mocked plugins in tests read the real field. */
     static boolean enabled(GalleryPlugin plugin, Feature feature) {
@@ -104,55 +111,50 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         return true;
     }
 
-    @Override
     public void onEnable() {
-        if (!CoreApi.atLeast(MIN_CORE)) {
-            getLogger().severe("Vystorm Core " + MIN_CORE + " or newer is required; please update Core first.");
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
         core = CoreApi.api().orElseThrow();
 
-        core.admin().updates().spigot(this, 140049);
-        if (!PaintingCompat.access().previews()) getLogger().info("Painting previews unavailable: using ordinary painting icons and readable motif names on this server.");
-        saveDefaultConfig();
-        lang = core.lang().register(this);
-        flags = GalleryFlags.create(CoreApi.has("area-flags"), core, this, lang);
-        registerTutorial();
-        exhibitionStore = new ExhibitionStore(getDataFolder().toPath().resolve("exhibitions.yml"), getLogger(), core.data().files());
-        tours = new GuidedTours(this, core.data().files(), exhibitionStore, getDataFolder().toPath().resolve("tours.yml"));
+        core.admin().updates().spigot(owner, 140049);
+        if (!PaintingCompat.access().previews()) owner.getLogger().info("Painting previews unavailable: using ordinary painting icons and readable motif names on this server.");
+        owner.saveDefaultConfig();
+        lang = core.lang().register(owner);
+        flags = GalleryFlags.create(CoreApi.has("area-flags"), core, owner, lang);
+
+        exhibitionStore = new ExhibitionStore(owner.getDataFolder().toPath().resolve("exhibitions.yml"), owner.getLogger(), core.data().files());
+        tours = new GuidedTours(this, core.data().files(), exhibitionStore, owner.getDataFolder().toPath().resolve("tours.yml"));
         exhibitions = new Exhibitions(this, core, exhibitionStore);
-        brushKey = new org.bukkit.NamespacedKey(this, "motif");
-        favouritesKey = new org.bukkit.NamespacedKey(this, "favourites");
-        albumKey = new org.bukkit.NamespacedKey(this, "album");
+        brushKey = new org.bukkit.NamespacedKey(owner, "motif");
+        favouritesKey = new org.bukkit.NamespacedKey(owner, "favourites");
+        albumKey = new org.bukkit.NamespacedKey(owner, "album");
         lock = new PaintingLock(this, core.compat().platform());
         slideshow = new Slideshow(this, core.compat().platform());
         playlist = new SlideshowPlaylist(this);
         paint = new PaintFeature(this, core, lang);
         load();
-        getServer().getPluginManager().registerEvents(this, this);
-        getServer().getPluginManager().registerEvents(new MotifMenu.Clicks(this, core.compat()), this);
-        getServer().getPluginManager().registerEvents(new PlaylistMenu.Clicks(this, core.compat()), this);
-        getServer().getPluginManager().registerEvents(exhibitions, this);
-        getServer().getPluginManager().registerEvents(tours, this);
+        MotifScreen.register(core, owner, arts());
+        owner.getServer().getPluginManager().registerEvents(this, owner);
+        owner.getServer().getPluginManager().registerEvents(new MotifMenu.Clicks(this, core.compat()), owner);
+        owner.getServer().getPluginManager().registerEvents(new PlaylistMenu.Clicks(this, core.compat()), owner);
+        owner.getServer().getPluginManager().registerEvents(exhibitions, owner);
+        owner.getServer().getPluginManager().registerEvents(tours, owner);
         try {
             galleryPanels = GalleryPanels.register(this, core, exhibitions, exhibitionStore);
-        } catch (RuntimeException failure) { getLogger().fine("Panels unavailable; using chest menus: " + failure); }
-        if (galleryPanels == null) core.gui().registerMenu(this, "exhibitions", lang.ref("exhibitions.title"), Material.PAINTING,
+        } catch (RuntimeException failure) { owner.getLogger().fine("Panels unavailable; using chest menus: " + failure); }
+        if (galleryPanels == null) core.gui().registerMenu(owner, "exhibitions", lang.ref("exhibitions.title"), Material.PAINTING,
                 p -> on(Feature.EXHIBITIONS) && p.hasPermission("vystormgallery.use"), p -> exhibitions.list(p, 0),
                 Vystorm.vystorm_core._uiMethods.menu.MenuCategory.COMMUNITY.group(), lang.ref("exhibitions.description"));
-        getServer().getPluginManager().registerEvents(slideshow, this);
+        owner.getServer().getPluginManager().registerEvents(slideshow, owner);
         handleSharedEvents(core.priority().stages());
         enablePainting();
-        tasks = core.tasks().of(this, "gallery-sessions");
-        tasks.timer(10L, 10L, this::tick);
+        tasks = core.tasks().of(owner, "gallery-sessions");
+        tasks.timer(1L, 1L, this::tick);
         slideshow.scan();
         tasks.timer(20L, 20L, slideshow::tick);
         tasks.timer(10L, 10L, tours::tick);
-        core.settings().config().register(this, "config.yml", this::load);
-        declareSwitches(core.settings().config(), this, lang);
+        core.settings().config().register(owner, "config.yml", this::load);
+        declareSwitches(core.settings().config(), owner, lang);
         try { registerPlaceholders(core.placeholders()); }
-        catch (RuntimeException failure) { getLogger().log(java.util.logging.Level.WARNING, "Placeholders not registered", failure); }
+        catch (RuntimeException failure) { owner.getLogger().log(java.util.logging.Level.WARNING, "Placeholders not registered", failure); }
         // names of the exhibition owners for the rankings, looked up once here so the rankings never read a player file
         for (ExhibitionStore.Exhibition exhibition : exhibitionStore.all()) ownerNames.computeIfAbsent(exhibition.owner(), GalleryPlugin::lookUpName);
         rankingsReady = true;
@@ -170,12 +172,12 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     private void enablePainting() {
         paint.enable(core.priority().stages());
         try { paint.panels = PaintPanels.register(this, core, paint); }
-        catch (RuntimeException failure) { getLogger().fine("Paint panels unavailable; using chest menus: " + failure); }
-        if (paint.panels == null) core.gui().registerMenu(this, "artworks", lang.ref("paint.menu-mine"), Material.FILLED_MAP,
+        catch (RuntimeException failure) { owner.getLogger().fine("Paint panels unavailable; using chest menus: " + failure); }
+        if (paint.panels == null) core.gui().registerMenu(owner, "artworks", lang.ref("paint.menu-mine"), Material.FILLED_MAP,
                 p -> on(Feature.PAINTING) && p.hasPermission(PaintFeature.PAINT), p -> paint.menus.mine(p, 0),
                 Vystorm.vystorm_core._uiMethods.menu.MenuCategory.COMMUNITY.group(), lang.ref("paint.menu-description"));
         try { paint.screen = new PaintScreen(this, core, paint); }
-        catch (RuntimeException | LinkageError failure) { getLogger().fine("Screen editor unavailable: " + failure); }
+        catch (RuntimeException | LinkageError failure) { owner.getLogger().fine("Screen editor unavailable: " + failure); }
     }
 
     // ---- rankings gallery:votes and gallery:paintings (1.20.0, Core 0.67.0) ----
@@ -200,12 +202,12 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     /** Offers or removes the rankings after the switches were read; nothing at all on a Core older than 0.67.0. */
     void applyRankings() {
         if (core == null) return;
-        Throwable refused = rankings(CoreApi.has("placeholder-rankings"), this, core::placeholders,
+        Throwable refused = rankings(CoreApi.has("placeholder-rankings"), owner, core::placeholders,
                 on(Feature.RANKINGS) && on(Feature.EXHIBITIONS), () -> exhibitionStore == null ? List.of() : exhibitionStore.all(),
                 this::rankingName, key -> lang == null ? key : lang.ref(key));
         if (refused != null && !rankingsRefused) {
             rankingsRefused = true;
-            java.util.logging.Logger log = getLogger();
+            java.util.logging.Logger log = owner.getLogger();
             if (log != null) log.warning("Rankings not offered: " + refused);
         }
     }
@@ -227,37 +229,38 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    /** The tutorial in /vmenu unless tutorial.enabled is false; read once, because Core lists tutorials when a plugin starts. */
+    /** Applies the tutorial switch to the registered Core menu. */
     void registerTutorial() {
-        if (!getConfig().getBoolean(Feature.TUTORIAL.path, true)) return;
-        try { core.registerTutorial(this); } catch (RuntimeException noTutorial) { getLogger().fine("Tutorial not registered: " + noTutorial); }
+        if (!owner.getConfig().getBoolean(Feature.TUTORIAL.path, true)) {
+            core.gui().unregisterMenu(owner, "tutorial");
+            return;
+        }
+        try { core.registerTutorial(owner); } catch (RuntimeException noTutorial) { owner.getLogger().fine("Tutorial not registered: " + noTutorial); }
     }
 
     /** Every switch in /vadmin features with its one-line description in the admin's language. */
     static void declareSwitches(Vystorm.vystorm_core._uiMethods.settings.ConfigEditorInterface config, org.bukkit.plugin.Plugin plugin, Lang lang) {
         for (Feature feature : Feature.values()) {
             config.feature(plugin, feature.path, lang.ref(feature.label()), lang.ref(feature.description()));
-            if (feature.needsRestart()) config.activation(plugin, feature.path, Vystorm.vystorm_core._uiMethods.settings.SettingPolicy.Activation.RESTART);
         }
     }
 
     /** Registers /vgallery once; the subcommands of switched-off features stay out of help and tab completion (asked live). */
     private void registerCommands() {
-        core.command().register(this, lang, commandSpec(this));
+        core.command().register(owner, lang, commandSpec(this));
     }
 
     /** The namespace {@code gallery}: album, exhibitions and tours (server thread; empty while switched off). */
     void registerPlaceholders(Vystorm.vystorm_core._advancedMethods.placeholderHandler.PlaceholderInterface registry) {
-        GalleryPlaceholders.register(registry, this, new GalleryPlaceholders.Source() {
+        GalleryPlaceholders.register(registry, owner, new GalleryPlaceholders.Source() {
             @Override public boolean on(Feature feature) { return GalleryPlugin.this.on(feature); }
             @Override public MotifAlbum album(Player player) { return GalleryPlugin.this.album(player); }
-            @Override public List<Cycle.Variant> motifs() { return all(); }
+            @Override public List<Cycle.Variant> motifs() { return collectible(); }
             @Override public java.util.Collection<ExhibitionStore.Exhibition> exhibitions() { return exhibitionStore == null ? List.of() : exhibitionStore.all(); }
             @Override public boolean touring(Player player) { return tours != null && tours.touring(player); }
         }, key -> lang == null ? key : lang.ref(key));
     }
 
-    @Override
     public void onDisable() {
         if (paint != null) {
             if (paint.screen != null) paint.screen.closeAll();
@@ -269,7 +272,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         sessions.clear();
         undo.clear();
         if (slideshow != null) slideshow.clear();
-        if (core != null) core.settings().config().unregister(this);
+        if (core != null) core.settings().config().unregister(owner);
     }
 
     /** The YAML error of config.yml found by the last load ("line L, column C: ..."), null when it parsed. */
@@ -281,13 +284,13 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
      * false is returned so that a reload keeps the last good settings (Bukkit would hand back the jar defaults).
      */
     boolean readConfig() {
-        configProblem = YamlCheck.problem(new java.io.File(getDataFolder(), "config.yml"));
+        configProblem = YamlCheck.problem(new java.io.File(owner.getDataFolder(), "config.yml"));
         if (configProblem != null) {
-            getLogger().severe("config.yml has a YAML error at " + configProblem + ". The file was left unchanged; "
+            owner.getLogger().severe("config.yml has a YAML error at " + configProblem + ". The file was left unchanged; "
                     + (configLoaded ? "the last working settings stay in use." : "the default settings are used.") + " Fix it and run /vgallery reload.");
             return false;
         }
-        reloadConfig();
+        owner.reloadConfig();
         return true;
     }
 
@@ -295,32 +298,33 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!readConfig() && configLoaded) return;
         configLoaded = true;
         Feature.Switches before = switches;
-        switches = Feature.Switches.read(getConfig());
+        switches = Feature.Switches.read(owner.getConfig());
         if (lang != null) lang.reload();
-        mode = mode(getConfig().getString("mode", "fit"), switches);
-        excluded = excluded(getConfig().getStringList("excluded"), switches);
-        timeoutMillis = Math.max(3, getConfig().getInt("scroll-timeout-seconds", 20)) * 1000L;
-        double distance = getConfig().getDouble("max-distance", 8);
+        if (before == null || before.on(Feature.TUTORIAL) != switches.on(Feature.TUTORIAL)) registerTutorial();
+        mode = mode(owner.getConfig().getString("mode", "fit"), switches);
+        excluded = excluded(owner.getConfig().getStringList("excluded"), switches);
+        timeoutMillis = Math.max(3, owner.getConfig().getInt("scroll-timeout-seconds", 20)) * 1000L;
+        double distance = owner.getConfig().getDouble("max-distance", 8);
         maxDistance = Double.isFinite(distance) ? Math.max(2, distance) : 8; // NaN/Infinity would disable every distance check
         sneakFlip = on(Feature.SNEAK_FLIP);
         sound = on(Feature.SOUND);
         selectOnPlace = on(Feature.SELECT_ON_PLACE) && on(Feature.SCROLL);
         brush = on(Feature.BRUSH);
         favouritesOn = on(Feature.FAVOURITES);
-        lock.load(getConfig().getConfigurationSection("lock"));
+        lock.load(owner.getConfig().getConfigurationSection("lock"));
         lock.switches(on(Feature.LOCK), on(Feature.LOCK_BREAK), on(Feature.LOCK_EXPLOSIONS));
-        slideshow.load(getConfig().getConfigurationSection("slideshow"));
+        slideshow.load(owner.getConfig().getConfigurationSection("slideshow"));
         slideshow.enabled(on(Feature.SLIDESHOW));
-        if (paint != null) paint.load(getConfig());
-        if (exhibitionStore != null) exhibitionStore.limits(getConfig().getInt("exhibitions.max-per-owner", ExhibitionStore.DEFAULT_PER_OWNER),
-                getConfig().getInt("exhibitions.max-paintings", ExhibitionStore.DEFAULT_PAINTINGS));
+        if (paint != null) paint.load(owner.getConfig());
+        if (exhibitionStore != null) exhibitionStore.limits(owner.getConfig().getInt("exhibitions.max-per-owner", ExhibitionStore.DEFAULT_PER_OWNER),
+                owner.getConfig().getInt("exhibitions.max-paintings", ExhibitionStore.DEFAULT_PAINTINGS));
         if (!on(Feature.SCROLL)) sessions.clear();
         if (tours != null && !tours.enabled()) tours.endAll();
         if (rankingsReady) applyRankings();   // rankings.enabled, exhibitions.enabled and gallery.enabled apply without a restart
         // help and tab completion ask the switches live; only send online players their command list again
         if (before != null && !before.equals(switches)) {
             try { core.command().refresh(); }
-            catch (RuntimeException failure) { getLogger().log(java.util.logging.Level.WARNING, "Command list not sent again", failure); }
+            catch (RuntimeException failure) { owner.getLogger().log(java.util.logging.Level.WARNING, "Command list not sent again", failure); }
         }
     }
 
@@ -339,7 +343,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     static Registry<Art> arts() { return PaintingCompat.access().arts(); }
 
-    private static Cycle.Variant variant(Art art) { return new Cycle.Variant(((org.bukkit.Keyed) art).getKey().toString(), PaintingCompat.access().width(art), PaintingCompat.access().height(art)); }
+    static Cycle.Variant variant(Art art) { return new Cycle.Variant(((org.bukkit.Keyed) art).getKey().toString(), PaintingCompat.access().width(art), PaintingCompat.access().height(art)); }
 
     /**
      * The events shared with other Vystorm plugins go through Core's stages, so Core decides when they run: the
@@ -349,10 +353,10 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
      * {@link ProtectionProbe.Sealer} stays a Bukkit listener: it must be the last HIGHEST listener of all plugins.
      */
     void handleSharedEvents(EventStages stages) {
-        stages.handle(this, HangingBreakEvent.class, EventStage.PROTECT, lock::onBreak);
-        stages.handle(this, PlayerInteractEntityEvent.class, EventStage.ACT, this::onClick);
-        stages.handle(this, PlayerInteractEntityEvent.class, EventStage.ACT, this::onBrush);
-        stages.handle(this, HangingPlaceEvent.class, EventStage.OBSERVE, this::onPlace);
+        stages.handle(owner, HangingBreakEvent.class, EventStage.PROTECT, lock::onBreak);
+        stages.handle(owner, PlayerInteractEntityEvent.class, EventStage.ACT, this::onClick);
+        stages.handle(owner, PlayerInteractEntityEvent.class, EventStage.ACT, this::onBrush);
+        stages.handle(owner, HangingPlaceEvent.class, EventStage.OBSERVE, this::onPlace);
     }
 
     /** Stage ACT, registered in {@link #handleSharedEvents}. */
@@ -361,19 +365,22 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!on(Feature.GALLERY)) return; // gallery.enabled off: paintings behave as in vanilla
         Player player = event.getPlayer();
         if (!(player.isSneaking() && sneakFlip) && !on(Feature.SCROLL)) return; // scroll-mode.enabled off: no scroll session
-        if (!player.getInventory().getItemInMainHand().getType().isAir() || player.getGameMode() == GameMode.SPECTATOR) return;
+        Session selecting = sessions.get(player.getUniqueId());
+        var held = player.getInventory().getItemInMainHand().getType();
+        if (!held.isAir() && !(held == Material.PAINTING && selecting != null && selecting.painting().equals(painting.getUniqueId())) || player.getGameMode() == GameMode.SPECTATOR) return;
         if (!player.hasPermission("vystormgallery.use")) return;
         if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
         event.setCancelled(true);
         if (!lock.check(player, painting)) return;
         Session current = sessions.get(player.getUniqueId());
         if (player.isSneaking() && sneakFlip) {
-            flip(player, painting, 1);
+            flip(player, painting, 1, false);
             return;
         }
         if (current != null && current.painting().equals(painting.getUniqueId())) {
             sessions.remove(player.getUniqueId());
             core.compat().platform().sendActionBar(player, lang.component(player, "kept", "art", title(painting.getArt())));
+            if (sound) painting.getWorld().playSound(painting.getLocation(), Sound.ENTITY_PAINTING_PLACE, 0.7f, 1f);
             return;
         }
         if (!mayInteract(player, painting)) return; // region protection: no scroll session on foreign paintings
@@ -382,7 +389,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             core.compat().platform().sendActionBar(player, lang.component(player, "no-options"));
             return;
         }
-        sessions.put(player.getUniqueId(), new Session(painting.getUniqueId(), System.currentTimeMillis()));
+        sessions.put(player.getUniqueId(), new Session(painting.getUniqueId(), System.currentTimeMillis(), painting.getArt(), painting.getArt()));
         core.compat().platform().sendActionBar(player, lang.component(player, "scroll-hint", "count", Integer.toString(options)));
     }
 
@@ -399,14 +406,18 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!(entity instanceof Painting painting) || expired || !eligible(player, painting) || !lock.canEdit(player, painting)
                 || !java.util.Objects.equals(painting.getLocation().getWorld(), player.getWorld())
                 || painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance
+                || !PaintingSight.hits(player, painting, maxDistance)
                 || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) { sessions.remove(player.getUniqueId()); return; }
         event.setCancelled(true);
-        sessions.put(player.getUniqueId(), new Session(session.painting(), System.currentTimeMillis()));
-        flip(player, painting, direction);
+        if (!painting.getArt().equals(session.last())) { sessions.remove(player.getUniqueId()); return; }
+        flip(player, painting, direction, true);
+        sessions.put(player.getUniqueId(), new Session(session.painting(), System.currentTimeMillis(), session.original(), painting.getArt()));
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
+        motifFilter.forget(event.getPlayer().getUniqueId());
+        exhibitions.filter.forget(event.getPlayer().getUniqueId());
         if (galleryPanels != null) galleryPanels.forget(event.getPlayer().getUniqueId());
         sessions.remove(event.getPlayer().getUniqueId());
         undo.forget(event.getPlayer().getUniqueId());
@@ -421,16 +432,19 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
      * Stage OBSERVE, registered in {@link #handleSharedEvents}.
      */
     public void onPlace(HangingPlaceEvent event) {
-        if (!selectOnPlace || !(event.getEntity() instanceof Painting painting) || event.getPlayer() == null) return;
+        if (!(event.getEntity() instanceof Painting painting) || event.getPlayer() == null) return;
+        if (on(Feature.GALLERY)) lock.placed(event.getPlayer(), painting);
+        if (!selectOnPlace && !albumEnabled()) return;
         Player player = event.getPlayer();
         if (!player.hasPermission("vystormgallery.use")) return;
         tasks.later(1L, () -> {
             if (!painting.isValid() || !player.isOnline()) return;
             discover(player, painting.getArt());
+            if (!selectOnPlace || player.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(owner, "skip-auto-select"))) return;
             if (!flags.allowed(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
             int options = Cycle.candidates(all(), variant(painting.getArt()), mode, excluded).size();
             if (options <= 1) return;
-            sessions.put(player.getUniqueId(), new Session(painting.getUniqueId(), System.currentTimeMillis()));
+            sessions.put(player.getUniqueId(), new Session(painting.getUniqueId(), System.currentTimeMillis(), painting.getArt(), painting.getArt()));
             core.compat().platform().sendActionBar(player, lang.component(player, "scroll-hint", "count", Integer.toString(options)));
         });
     }
@@ -452,8 +466,26 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             if (!eligible(player, painting) || !lock.check(player, painting) || !mayInteract(player, painting)) return;
             String key = ((org.bukkit.Keyed) painting.getArt()).getKey().toString();
             core.compat().platform().editMeta(tool, meta -> {
-                meta.getPersistentDataContainer().set(brushKey, org.bukkit.persistence.PersistentDataType.STRING, key);
-                core.compat().platform().lore(meta, List.of(lang.component(player, "brush-lore", "art", title(painting.getArt())).decorationIfAbsent(net.kyori.adventure.text.format.TextDecoration.ITALIC, net.kyori.adventure.text.format.TextDecoration.State.FALSE)));
+                var platform = core.compat().platform();
+                var existing = platform.lore(meta);
+                List<Component> lore = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+                var data = meta.getPersistentDataContainer();
+                var marker = new org.bukkit.NamespacedKey(owner, "motif-lore");
+                String previous = data.get(marker, org.bukkit.persistence.PersistentDataType.STRING);
+                var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+                if (previous != null) {
+                    for (int i = 0; i < lore.size(); i++) if (plain.serialize(lore.get(i)).equals(previous)) { lore.remove(i); break; }
+                } else if (data.has(brushKey) && lore.size() == 1) {
+                    String old = data.get(brushKey, org.bukkit.persistence.PersistentDataType.STRING);
+                    var oldKey = old == null ? null : org.bukkit.NamespacedKey.fromString(old);
+                    Art prior = oldKey == null ? null : arts().get(oldKey);
+                    if (prior != null && plain.serialize(lore.getFirst()).equals(plain.serialize(lang.component(player, "brush-lore", "art", title(prior))))) lore.clear();
+                }
+                Component line = lang.component(player, "brush-lore", "art", title(painting.getArt())).decorationIfAbsent(net.kyori.adventure.text.format.TextDecoration.ITALIC, net.kyori.adventure.text.format.TextDecoration.State.FALSE);
+                lore.add(line);
+                platform.lore(meta, lore);
+                data.set(brushKey, org.bukkit.persistence.PersistentDataType.STRING, key);
+                data.set(marker, org.bukkit.persistence.PersistentDataType.STRING, plain.serialize(line));
             });
             core.compat().platform().sendActionBar(player, lang.component(player, "brush-copied", "art", title(painting.getArt())));
             return;
@@ -467,7 +499,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     }
 
     Painting lookedAt(Player player) {
-        return core.compat().gameplay().getTargetEntity(player, 6) instanceof Painting painting ? painting : null;
+        return PaintingSight.target(player, player.getEyeLocation(), 6);
     }
 
     private void random(Player player) {
@@ -491,6 +523,20 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     }
 
     /** Chest menu with every candidate motif as a painting item; clicking one hangs it (if it fits). */
+    void hub(Player player) {
+        if (!enabled(this, Feature.GALLERY) || !player.hasPermission("vystormgallery.use")) return;
+        var buttons = new ArrayList<DialogButton>();
+        if (albumEnabled()) buttons.add(new DialogButton(lang.component(player, "album.title"), (p, r) -> openAlbum(p)));
+        if (on(Feature.EXHIBITIONS)) buttons.add(new DialogButton(lang.component(player, "exhibitions.title"), (p, r) -> exhibitions.list(p, 0)));
+        if (paint.on() && player.hasPermission(PaintFeature.PAINT)) buttons.add(new DialogButton(lang.component(player, "paint.menu-mine"), (p, r) -> paint.menus.openMine(p)));
+        Artwork target = paint.reportable(player);
+        if (target != null) buttons.add(new DialogButton(lang.component(player, "qol.report", "name", target.name, "artist", target.artistName),
+                (p, r) -> paint.askReport(p, target)));
+        buttons.add(new DialogButton(Component.text("/vmenu"), (p, r) -> p.performCommand("vmenu")));
+        core.dialogs().open(owner, player, new DialogRequest(lang.component(player, "qol.hub"),
+                List.of(), List.of(), buttons, p -> p.isOnline() && enabled(this, Feature.GALLERY) && p.hasPermission("vystormgallery.use"), () -> {}, lang.plain(player, "album.close"), 1));
+    }
+
     private void menu(Player player) {
         Painting painting = lookedAt(player);
         if (painting == null) { lang.send(player, "look-at-painting"); return; }
@@ -505,11 +551,12 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     void openChestMenu(Player player, Painting painting, int page) {
         Set<String> favourites = favouritesOn ? favourites(player) : Set.of();
-        List<Cycle.Variant> list = Cycle.favouritesFirst(Cycle.candidates(all(), variant(painting.getArt()), mode, excluded), favourites);
+        List<Cycle.Variant> list = filteredMotifs(player, painting);
         player.openInventory(MotifMenu.build(core.compat().platform(), lang, player, painting.getUniqueId(), list, variant(painting.getArt()).key(), arts(), controls(player, painting), page,
-                favourites, favouritesOn));
+                favourites, favouritesOn, albumEnabled() ? album(player) : null));
     }
 
+    void resetExhibitionBrowser(Player p) { if (galleryPanels != null) galleryPanels.resetBrowser(p); }
     boolean openExhibitionPanel(Player player, UUID exhibition, int page) {
         return galleryPanels != null && galleryPanels.openExhibitions(player, exhibition, page);
     }
@@ -518,8 +565,27 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         return Cycle.favouritesFirst(Cycle.candidates(all(), variant(painting.getArt()), mode, excluded), favouritesOn ? favourites(player) : Set.of());
     }
 
+    List<Cycle.Variant> filteredMotifs(Player p, Painting painting) {
+        var candidates = motifCandidates(p, painting);
+        if (!motifFilter.active(p)) return candidates;
+        return candidates.stream().filter(v -> {
+            if (motifFilter.matches(p, v.key()) || motifFilter.matches(p, Cycle.pretty(v.key()))) return true;
+            Art art = arts().get(org.bukkit.NamespacedKey.fromString(v.key()));
+            return art != null && motifFilter.matches(p, net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                    .plainText().serialize(net.kyori.adventure.translation.GlobalTranslator.render(title(art), core.compat().platform().locale(p))));
+        }).toList();
+    }
+
+    void filterMotifs(Player p, UUID id) {
+        motifFilter.change(this, core, p, who -> on(Feature.MOTIF_MENU) && panelPainting(who, id) != null, () -> {
+            Painting painting = panelPainting(p, id);
+            if (painting == null) return;
+            if (galleryPanels != null) galleryPanels.resetMotifs(p);
+            openMenu(p, painting, 0);
+        });
+    }
     Painting panelPainting(Player player, UUID id) {
-        if (id == null || !isEnabled() || !player.isOnline()) return null;
+        if (id == null || !owner.isEnabled() || !player.isOnline()) return null;
         Entity entity = core.compat().platform().getEntity(player.getWorld(), id);
         if (!(entity instanceof Painting painting) || !eligible(player, painting)
                 || !player.getWorld().equals(painting.getWorld())
@@ -564,13 +630,15 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             int seconds = slideshow.seconds(painting);
             controls.add(new MotifMenu.Control("slideshow", MotifMenu.button(core.compat().platform(), lang, player, seconds > 0 ? Material.CLOCK : Material.ITEM_FRAME,
                     seconds > 0 ? "menu-slideshow-on" : "menu-slideshow-off", seconds > 0 ? "menu-slideshow-on-lore" : "menu-slideshow-off-lore",
-                    "time", Cycle.duration(seconds > 0 ? seconds : slideshow.defaultSeconds()), "next", Cycle.duration(slideshow.nextInterval(seconds)))));
+                    "time", Cycle.duration(seconds > 0 ? seconds : slideshow.interval(painting)) + " · " + slideshow.status(player, painting), "next", Cycle.duration(slideshow.nextInterval(seconds > 0 ? seconds : slideshow.interval(painting))))));
         }
         // 1.21.0: the playlist, random and undo commands as buttons of the same menu
         if (playlistsAvailable(player)) controls.add(new MotifMenu.Control("playlist", MotifMenu.button(core.compat().platform(), lang, player, Material.WRITABLE_BOOK,
                 "menu-playlist", "menu-playlist-lore", "count", Integer.toString(playlist.read(painting).size()))));
         controls.add(new MotifMenu.Control("random", MotifMenu.button(core.compat().platform(), lang, player, Material.ENDER_EYE, "menu-random", "menu-random-lore")));
         if (undoAvailable()) controls.add(new MotifMenu.Control("undo", MotifMenu.button(core.compat().platform(), lang, player, Material.RECOVERY_COMPASS, "menu-undo", "menu-undo-lore")));
+        controls.add(new MotifMenu.Control("hub", MotifMenu.button(core.compat().platform(), lang, player, Material.BOOK, "qol.hub", "qol.hub-lore")));
+        controls.add(new MotifMenu.Control("filter", MotifMenu.button(core.compat().platform(), lang, player, Material.SPYGLASS, motifFilter.label(player), "qol.filter-prompt")));
         return controls;
     }
 
@@ -580,13 +648,15 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!(entity instanceof Painting painting) || !painting.isValid()) { player.closeInventory(); return; }
         if (painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { player.closeInventory(); lang.send(player, "ended"); return; }
         switch (id) {
+            case "filter" -> { filterMotifs(player, paintingId); return; }
+            case "hub" -> { hub(player); return; }
             case "random", "undo" -> {
                 player.closeInventory();
                 if (id.equals("random")) random(player, painting); else if (undoAvailable()) undo(player, painting);
                 return;
             }
             case "playlist" -> {
-                tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, 0, false); });
+                tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, 0); });
                 return;
             }
             case "lock" -> lock.toggle(player, painting);
@@ -596,7 +666,18 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     }
 
     /** The playlist chest of the motif menu (1.21.0); without playlists it closes with the command's answer. */
-    void openPlaylistChest(Player player, Painting painting, int page, boolean confirmClear) {
+    void confirmPlaylistClear(Player p, Painting painting, int page) {
+        UUID id = painting.getUniqueId();
+        if (!playlistsAvailable(p) || panelPainting(p, id) == null) { lang.send(p, "denied"); return; }
+        int count = playlist.read(painting).size();
+        if (count == 0) { lang.send(p, "playlist-empty"); return; }
+        p.closeInventory();
+        core.dialogs().confirm(owner, p, lang.ref("panel.playlist-clear"), lang.plain(p, "panel.playlist-clear-confirm", "count", count),
+                () -> playlistClick(p, id, "clear", null, page), () -> playlistClick(p, id, "cancel", null, page),
+                who -> playlistsAvailable(who) && panelPainting(who, id) != null);
+    }
+
+    void openPlaylistChest(Player player, Painting painting, int page) {
         if (!playlistsAvailable(player)) {
             player.closeInventory();
             if (!on(Feature.PLAYLISTS)) lang.send(player, "feature-off");
@@ -604,7 +685,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             return;
         }
         player.openInventory(PlaylistMenu.build(core.compat().platform(), lang, player, painting.getUniqueId(), playlist.read(painting),
-                variant(painting.getArt()).key(), arts(), page, confirmClear));
+                variant(painting.getArt()).key(), arts(), page));
     }
 
     /** A click in the playlist chest: entry and button actions run the playlist code of the command, then it reopens. */
@@ -616,15 +697,15 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             case "back" -> { openMenu(player, painting, -1); return; }
             case "previous" -> page--;
             case "next" -> page++;
-            case "ask-clear" -> { openPlaylistChest(player, painting, page, true); return; }
+            case "ask-clear" -> { confirmPlaylistClear(player, painting, page); return; }
             case "cancel" -> { }
             default -> {
-                if (!playlistsAvailable(player)) { openPlaylistChest(player, painting, page, false); return; }
+                if (!playlistsAvailable(player)) { openPlaylistChest(player, painting, page); return; }
                 SlideshowPlaylist.Outcome outcome = playlist.change(player, painting, action, motif);
                 if (outcome.key() != null) lang.send(player, outcome.key(), outcome.placeholders());
             }
         }
-        if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, page, false);
+        if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, page);
     }
 
     /**
@@ -641,13 +722,21 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     boolean mayInteract(Player player, Painting painting) {
         if (!eligible(player, painting)) return false; // never fire a probe event for an ineligible actor
+        return protectionAllows(player, painting, EquipmentSlot.HAND);
+    }
+
+    boolean mayInteract(Player player, org.bukkit.entity.ItemFrame frame, EquipmentSlot hand) {
+        return protectionAllows(player, frame, hand);
+    }
+
+    private boolean protectionAllows(Player player, Entity entity, EquipmentSlot hand) {
         if (!on(Feature.PROTECTION_CHECK)) return true; // protection-check.enabled off: protection plugins are not asked
         probing = true;
         try {
             HandlerList.unregisterAll(sealer);
-            getServer().getPluginManager().registerEvents(sealer, this);
-            ProtectionProbe probe = new ProtectionProbe(player, painting);
-            getServer().getPluginManager().callEvent(probe);
+            owner.getServer().getPluginManager().registerEvents(sealer, owner);
+            ProtectionProbe probe = new ProtectionProbe(player, entity, hand);
+            owner.getServer().getPluginManager().callEvent(probe);
             return probe.allowed();
         } finally { probing = false; }
     }
@@ -657,15 +746,36 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     Lang lang() { return lang; }
     GuidedTours tours() { return tours; }
 
+    Entity stopEntity(org.bukkit.World world, UUID id) { return core.compat().platform().getEntity(world, id); }
+
+    boolean facingStop(Player player, UUID id) {
+        Entity target = core.compat().gameplay().getTargetEntity(player, 16);
+        return target != null && id.equals(target.getUniqueId());
+    }
+
+    Object stopTitle(Entity entity, ExhibitionStore.PaintingRef ref, Player viewer) {
+        if (entity == null || !entity.isValid()) return null;
+        if (entity instanceof Painting painting) return title(painting.getArt());
+        if (paint != null && entity instanceof org.bukkit.entity.ItemFrame frame) {
+            Artwork a = paint.artwork(frame);
+            if (a != null && ref.motif().equals("gallery:" + a.id) && a.publicFor(paint.approval())) return a.name;
+        }
+        return null;
+    }
+
     PaintingLock lock() { return lock; }
 
     boolean slideshowEnabled() { return slideshow.enabled(); }
 
+    List<Cycle.Variant> slideshowCandidates(Painting painting, Cycle.Mode slideMode) {
+        var list = Cycle.candidates(all(), variant(painting.getArt()), slideMode == null ? mode : slideMode, excluded);
+        return new ArrayList<>(on(Feature.PLAYLISTS) ? SlideshowPlaylist.candidates(list, playlist.read(painting), excluded) : list);
+    }
+
     /** Slideshow step: the next fitting motif (or a random one), quietly, without an action bar. */
     void advance(Painting painting, Cycle.Mode slideMode, boolean shuffle, boolean playSound) {
         Art currentArt = painting.getArt();
-        List<Cycle.Variant> list = new ArrayList<>(Cycle.candidates(all(), variant(currentArt), slideMode == null ? mode : slideMode, excluded));
-        if (on(Feature.PLAYLISTS)) list = new ArrayList<>(SlideshowPlaylist.candidates(list, playlist.read(painting), excluded));
+        List<Cycle.Variant> list = slideshowCandidates(painting, slideMode);
         int index = -1;
         for (int i = 0; i < list.size(); i++) if (list.get(i).key().equals(variant(currentArt).key())) index = i;
         if (shuffle) { if (index >= 0) list.remove(index); java.util.Collections.shuffle(list); index = -1; }
@@ -736,6 +846,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     /** Called by the motif menu. */
     void choose(Player player, UUID paintingId, String key) {
+        if (off(player, Feature.MOTIF_MENU)) return;
         Entity entity = core.compat().platform().getEntity(player.getWorld(), paintingId);
         Art art = arts().get(org.bukkit.NamespacedKey.fromString(key));
         if (!(entity instanceof Painting painting) || !painting.isValid() || art == null) { player.closeInventory(); return; }
@@ -753,7 +864,7 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     }
 
     /** Moves the painting {@code direction} motifs on, skipping motifs that do not fit the wall. */
-    private void flip(Player player, Painting painting, int direction) {
+    private void flip(Player player, Painting painting, int direction, boolean preview) {
         Art currentArt = painting.getArt();
         Cycle.Variant current = variant(currentArt);
         List<Cycle.Variant> list = Cycle.candidates(all(), current, mode, excluded);
@@ -764,13 +875,15 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             Cycle.Variant next = list.get(Cycle.step(index, list.size(), direction * tries));
             Art art = registry.get(org.bukkit.NamespacedKey.fromString(next.key()));
             if (art == null || art.equals(currentArt)) continue;
-            if (apply(player, painting, art)) return;
+            if (apply(player, painting, art, preview)) return;
         }
         core.compat().platform().sendActionBar(player, lang.component(player, "no-options"));
     }
 
     /** Sets the motif if it fits, plays the sound (higher for small motifs) and shows name, size and position. */
-    boolean apply(Player player, Painting painting, Art art) {
+    boolean apply(Player player, Painting painting, Art art) { return apply(player, painting, art, false); }
+
+    private boolean apply(Player player, Painting painting, Art art, boolean preview) {
         // Recheck at the moment of the change: rights, game mode, lock and region may have changed since the click,
         // and the motif must still be offered under the current config (excluded list, size mode).
         if (!eligible(player, painting) || !lock.check(player, painting) || !mayInteract(player, painting) || !offered(painting, art)) return false;
@@ -778,7 +891,11 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!painting.setArt(art, false)) return false;
         undo.remember(player, painting, before, art);
         discover(player, art);
-        if (sound) painting.getWorld().playSound(painting.getLocation(), Sound.ENTITY_PAINTING_PLACE, 0.7f, Cycle.pitch(PaintingCompat.access().width(art) * PaintingCompat.access().height(art)));
+        if (sound) {
+            float pitch = Cycle.pitch(PaintingCompat.access().width(art) * PaintingCompat.access().height(art));
+            if (preview) player.playSound(painting.getLocation(), Sound.ENTITY_PAINTING_PLACE, 0.7f, pitch);
+            else painting.getWorld().playSound(painting.getLocation(), Sound.ENTITY_PAINTING_PLACE, 0.7f, pitch);
+        }
         List<Cycle.Variant> list = Cycle.candidates(all(), variant(art), mode, excluded);
         int position = 1;
         for (int i = 0; i < list.size(); i++) if (list.get(i).key().equals(variant(art).key())) position = i + 1;
@@ -789,7 +906,15 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
 
     // ---- motif album ----
 
-    boolean albumEnabled() { return enabled(this, Feature.GALLERY) && getConfig().getBoolean(Feature.ALBUM.path, true); }
+    boolean albumEnabled() { return enabled(this, Feature.GALLERY) && owner.getConfig().getBoolean(Feature.ALBUM.path, true); }
+
+    List<Cycle.Variant> collectible() { return all().stream().filter(v -> !excluded.contains(v.key())).toList(); }
+
+    boolean albumRewards() {
+        if (!on(Feature.ALBUM_REWARDS)) return false;
+        return owner.getConfig().getInt("album.reward-xp", 50) > 0
+                || owner.getConfig().getStringList("album.reward-commands").stream().anyMatch(s -> !s.isBlank());
+    }
 
     MotifAlbum album(Player player) {
         return MotifAlbum.decode(player.getPersistentDataContainer().get(albumKey, org.bukkit.persistence.PersistentDataType.STRING));
@@ -804,9 +929,10 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         if (!albumEnabled() || art == null) return;
         MotifAlbum album = album(player);
         Cycle.Variant v = variant(art);
-        if (!album.discover(v.key())) return;
+        if (excluded.contains(v.key()) || !album.discover(v.key())) return;
         saveAlbum(player, album);
-        for (MotifAlbum.Group g : album.groups(all()))
+        if (!albumRewards()) return;
+        for (MotifAlbum.Group g : album.groups(collectible()))
             if (g.size().equals(MotifAlbum.size(v)) && g.complete() && !g.rewarded()) lang.send(player, "album.group-complete", "size", g.size());
     }
 
@@ -814,38 +940,43 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     void openAlbum(Player player) {
         if (!albumEnabled()) { lang.send(player, "feature-off"); return; }
         MotifAlbum album = album(player);
-        List<Cycle.Variant> all = all();
+        List<Cycle.Variant> all = collectible();
         List<Vystorm.vystorm_core.compat.dialog.DialogBody> body = new ArrayList<>();
-        body.add(Vystorm.vystorm_core.compat.dialog.DialogBody.plainMessage(lang.component(player, "album.intro", "found", album.count(), "total", all.size())));
+        body.add(Vystorm.vystorm_core.compat.dialog.DialogBody.plainMessage(lang.component(player, "album.intro", "found", album.count(all), "total", all.size())));
         Component lines = Component.empty();
         boolean first = true, claimable = false;
         for (MotifAlbum.Group g : album.groups(all)) {
             if (!first) lines = lines.append(Component.newline());
-            String key = g.rewarded() ? "album.row-done" : g.complete() ? "album.row-ready" : "album.row";
+            String key = g.rewarded() ? "album.row-done" : albumRewards() && g.complete() ? "album.row-ready" : "album.row";
             lines = lines.append(lang.component(player, key, "size", g.size(), "found", g.found(), "total", g.total()));
+            for (Cycle.Variant motif : all) if (g.size().equals(MotifAlbum.size(motif)) && !album.has(motif.key())) {
+                Art missing = arts().get(org.bukkit.NamespacedKey.fromString(motif.key()));
+                if (missing != null) lines = lines.append(Component.text(" · ")).append(title(missing));
+            }
             claimable |= g.complete() && !g.rewarded();
             first = false;
         }
         body.add(Vystorm.vystorm_core.compat.dialog.DialogBody.plainMessage(lines, 300));
-        List<Vystorm.vystorm_core.compat.dialog.DialogButton> buttons = new ArrayList<>();
-        if (claimable) buttons.add(new Vystorm.vystorm_core.compat.dialog.DialogButton(lang.component(player, "album.claim"), (p, r) -> { claimAlbum(p); openAlbum(p); }));
-        core.dialogs().open(this, player, new Vystorm.vystorm_core.compat.dialog.DialogRequest(lang.component(player, "album.title"),
-                body, List.of(), buttons, p -> p.isOnline() && isEnabled(), () -> {}, lang.plain(player, "album.close"), 1));
+        List<DialogButton> buttons = new ArrayList<>();
+        if (albumRewards() && claimable) buttons.add(new DialogButton(lang.component(player, "album.claim"), (p, r) -> { claimAlbum(p); openAlbum(p); }));
+        core.dialogs().open(owner, player, new DialogRequest(lang.component(player, "album.title"),
+                body, List.of(), buttons, p -> p.isOnline() && owner.isEnabled(), () -> {}, lang.plain(player, "album.close"), 1));
     }
 
     /** Pays the reward of every completed, unrewarded size group: XP and optional console commands. */
     void claimAlbum(Player player) {
         MotifAlbum album = album(player);
-        List<String> done = album.claim(all());
+        if (!albumEnabled() || !albumRewards()) return;
+        List<String> done = album.claim(collectible());
         if (done.isEmpty()) return;
         saveAlbum(player, album);
-        int xp = Math.clamp(getConfig().getInt("album.reward-xp", 50), 0, 100_000);
+        int xp = Math.clamp(owner.getConfig().getInt("album.reward-xp", 50), 0, 100_000);
         for (String size : done) {
             if (xp > 0) player.giveExp(xp);
-            for (String command : getConfig().getStringList("album.reward-commands")) {
+            for (String command : owner.getConfig().getStringList("album.reward-commands")) {
                 String line = command.replace("{player}", player.getName()).replace("{size}", size).strip();
                 if (line.startsWith("/")) line = line.substring(1);
-                if (!line.isEmpty()) getServer().dispatchCommand(getServer().getConsoleSender(), line);
+                if (!line.isEmpty()) owner.getServer().dispatchCommand(owner.getServer().getConsoleSender(), line);
             }
             lang.send(player, "album.rewarded", "size", size, "xp", xp);
         }
@@ -859,15 +990,16 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         return Component.text(Cycle.pretty(((org.bukkit.Keyed) art).getKey().toString()));
     }
 
-    /** Ends sessions after inactivity, when the player walks away or the painting is gone; keeps the hint visible. */
-    private void tick() {
+    /** Release the wheel on the first tick the player loses sight of the selected painting. */
+    void tick() {
         long now = System.currentTimeMillis();
         sessions.entrySet().removeIf(entry -> {
-            Player player = getServer().getPlayer(entry.getKey());
+            Player player = owner.getServer().getPlayer(entry.getKey());
             if (player == null) return true;
             Entity entity = core.compat().platform().getEntity(player.getWorld(), entry.getValue().painting());
-            boolean ended = !(entity instanceof Painting) || !entity.isValid() || now - entry.getValue().lastActive() > timeoutMillis
-                    || entity.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance;
+            boolean ended = !(entity instanceof Painting painting) || !entity.isValid() || now - entry.getValue().lastActive() > timeoutMillis
+                    || entity.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance
+                    || !PaintingSight.hits(player, painting, maxDistance);
             if (ended) core.compat().platform().sendActionBar(player, lang.component(player, "ended"));
             return ended;
         });
@@ -876,9 +1008,24 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
     /** The command logic with English ids ({@code "slideshow", "off"}); every node of the Core tree ends here. */
     void handle(CommandSender sender, String label, String... args) {
         String sub = args.length == 0 ? "menu" : args[0].toLowerCase(Locale.ROOT);
+        if (sender instanceof Player p && sub.equals("cancel")) {
+            Session session = sessions.remove(p.getUniqueId());
+            Painting painting = session == null ? null : panelPainting(p, session.painting());
+            if (painting == null || !on(Feature.SCROLL) || !PaintingSight.hits(p, painting, maxDistance)
+                    || System.currentTimeMillis() - session.lastActive() > timeoutMillis
+                    || !painting.getArt().equals(session.last()) || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, p, painting.getLocation())
+                    || !lock.check(p, painting) || !mayInteract(p, painting) || !offered(painting, session.original()) || !painting.setArt(session.original(), false)) {
+                lang.send(p, "ended"); return;
+            }
+            undo.invalidate(painting);
+            lang.send(p, "kept", "art", title(session.original()));
+            return;
+        }
         if (sub.equals("reload")) {
             if (!sender.hasPermission("vystormgallery.admin")) { lang.send(sender, "denied"); return; }
             load();
+            if (exhibitionStore != null) exhibitionStore.reload();
+            if (paint != null && paint.store.readOnly()) { paint.store.reloadRepaired(); paint.maps.attachAll(); }
             if (configProblem != null) lang.send(sender, "config-broken", "file", "config.yml", "problem", configProblem);
             else lang.send(sender, "reloaded", "count", Integer.toString(all().size()));
             return;
@@ -893,8 +1040,26 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             case "slideshow" -> Feature.SLIDESHOW;
             default -> Feature.MOTIF_MENU; // menu, random and a motif name
         };
+        if (args.length == 0) {
+            Painting painting = on(Feature.MOTIF_MENU) ? lookedAt(player) : null;
+            if (painting == null) hub(player); else openMenu(player, painting, -1);
+            return;
+        }
         if (off(player, needed) || sub.equals("playlist") && needs(player, Feature.SLIDESHOW)) return;
         switch (sub) {
+            case "change" -> {
+                if (args.length > 1) pick(player, args[1]);
+                else {
+                    Painting painting = lookedAt(player);
+                    if (painting == null) { lang.send(player, "look-at-painting"); return; }
+                    if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())
+                            || !lock.check(player, painting) || !mayInteract(player, painting)) return;
+                    sessions.remove(player.getUniqueId());
+                    var motifs = fittingMotifs(player, painting);
+                    if (motifs.isEmpty()) lang.send(player, "no-options");
+                    else MotifScreen.open(this, core, player, painting, motifs);
+                }
+            }
             case "menu" -> menu(player);
             case "random" -> random(player);
             case "undo" -> undoCommand(player);
@@ -902,6 +1067,8 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
             case "playlist" -> {
                 Painting painting = lookedAt(player);
                 if (painting == null) lang.send(player, "look-at-painting");
+                else if (args.length > 1 && args[1].equals("clear")) confirmPlaylistClear(player, painting, 0);
+                else if (args.length > 2 && args[2] != null) playlist.command(player, painting, args[1], args[2]);
                 else playlist.command(player, painting, args.length > 1 ? args[1] : "list");
             }
             case "slideshow" -> slideshowCommand(player, args.length > 1 ? args[1] : null, label);
@@ -910,10 +1077,32 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         return;
     }
 
+    List<Cycle.Variant> fittingMotifs(Player player, Painting painting) {
+        return PaintingFit.fitting(painting, motifCandidates(player, painting)).stream()
+                .filter(v -> !excluded.contains(v.key())).toList();
+    }
+
+    List<String> changeNames(Player player) {
+        Painting painting = lookedAt(player);
+        if (painting == null) return List.of();
+        return fittingMotifs(player, painting).stream().map(Cycle.Variant::key)
+                .map(key -> key.startsWith("minecraft:") ? key.substring(10) : key).toList();
+    }
+
+    void changeChest(Player player, Painting painting, List<Cycle.Variant> motifs, int page) {
+        var inventory = MotifMenu.build(core.compat().platform(), lang, player, painting.getUniqueId(), motifs,
+                variant(painting.getArt()).key(), arts(), List.of(), page, Set.of(), false, null);
+        ((MotifMenu) inventory.getHolder()).changePicker = true;
+        try { core.gui().screens().keepAsChest(inventory); } catch (LinkageError older) { }
+        player.openInventory(inventory);
+    }
+
     /** Motif names for completion (namespace {@code minecraft:} left out), without excluded motifs. */
-    List<String> motifs() {
+    List<String> motifs(Player player) {
+        if (!enabled(this, Feature.MOTIF_MENU) || player == null) return List.of();
+        Painting painting = lookedAt(player);
         List<String> options = new ArrayList<>();
-        for (Cycle.Variant variant : all()) {
+        for (Cycle.Variant variant : painting == null ? all() : motifCandidates(player, painting)) {
             if (excluded.contains(variant.key())) continue;
             options.add(variant.key().startsWith("minecraft:") ? variant.key().substring(10) : variant.key());
         }
@@ -937,10 +1126,10 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
         return CommandSpec.command("vgallery")
                 .permission("vystormgallery.use")
                 .aliases("gallery")
-                .sub("exhibitions", s -> gate(s, p, Feature.EXHIBITIONS).playerOnly().arg(Arg.greedy("action").optional().suggests((ctx, prefix) -> Exhibitions.suggestActions(prefix)))
+                .sub("exhibitions", s -> gate(s, p, Feature.EXHIBITIONS).playerOnly().arg(Arg.greedy("action").optional().suggests((ctx, prefix) -> p == null || p.exhibitions == null ? Exhibitions.suggestActions(prefix) : p.exhibitions.suggest(ctx.player(), ctx.rawArgs())))
                         .executes(ctx -> { if (!p.off(ctx.player(), Feature.EXHIBITIONS)) p.exhibitions.command(ctx.player(), ctx.get("action")); }))
                 .sub("album", s -> gate(s, p, Feature.ALBUM).playerOnly().executes(ctx -> p.openAlbum(ctx.player())))
-                .arg(Arg.word("motif").optional().suggests((ctx, prefix) -> p.motifs()))
+                .arg(Arg.word("motif").optional().suggests((ctx, prefix) -> p == null || !ctx.isPlayer() ? List.of() : p.motifs(ctx.player())))
                 .executes(ctx -> {
                     String motif = ctx.get("motif");
                     if (motif == null) p.handle(ctx.sender(), ctx.label());
@@ -960,18 +1149,38 @@ public final class GalleryPlugin extends JavaPlugin implements Listener {
                 // listed while playlists are on, so that with slideshows off it can say which switch it needs
                 .sub("playlist", s -> gate(s, p, Feature.PLAYLISTS).permission("vystormgallery.slideshow").playerOnly()
                         .executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "list"))
-                        .sub("add", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "add")))
+                        .sub("add", a -> a.arg(Arg.greedy("motifs").optional()).executes(ctx -> { String argument = ctx.get("motifs"); if (argument == null) p.handle(ctx.sender(), ctx.label(), "playlist", "add"); else p.handle(ctx.sender(), ctx.label(), "playlist", "add", argument); }))
                         .sub("remove", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "remove")))
                         .sub("first", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "first")))
                         .sub("last", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "last")))
                         .sub("clear", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "clear")))
-                        .sub("list", a -> a.executes(ctx -> p.handle(ctx.sender(), ctx.label(), "playlist", "list"))))
+                        .sub("list", a -> a.arg(Arg.word("page").optional()).executes(ctx -> { String argument = ctx.get("page"); if (argument == null) p.handle(ctx.sender(), ctx.label(), "playlist", "list"); else p.handle(ctx.sender(), ctx.label(), "playlist", "list", argument); })))
                 // 1.22.0: painting in game; without an action the My artworks menu, the actions also from the console
                 .sub("artworks", s -> gate(s, p, Feature.PAINTING).arg(Arg.greedy("action").optional()
-                                .suggests((ctx, prefix) -> PaintCommands.suggest(p == null ? null : p.paint, ctx.sender(), prefix)))
+                                .suggests((ctx, prefix) -> PaintCommands.complete(p == null ? null : p.paint, ctx.sender(), ctx.rawArgs(), prefix)))
                         .executes(ctx -> { if (!p.off(ctx.sender(), Feature.GALLERY, Feature.PAINTING)) PaintCommands.run(p.paint, ctx.sender(), ctx.get("action")); }))
                 .sub("report", s -> gate(s, p, Feature.PAINT_REPORTS).playerOnly().arg(Arg.greedy("reason").optional())
                         .executes(ctx -> { if (!p.off(ctx.player(), Feature.GALLERY, Feature.PAINTING, Feature.PAINT_REPORTS)) p.paint.report(ctx.player(), ctx.get("reason")); }))
+                .sub("cancel", s -> gate(s, p, Feature.SCROLL).playerOnly().executes(ctx -> p.handle(ctx.sender(), ctx.label(), "cancel")))
+                .sub("autoselect", s -> gate(s, p, Feature.SELECT_ON_PLACE).playerOnly().executes(ctx -> {
+                    var data = ctx.player().getPersistentDataContainer();
+                    var key = new org.bukkit.NamespacedKey(p.owner, "skip-auto-select");
+                    if (data.has(key)) data.remove(key); else data.set(key, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+                    ctx.player().sendMessage("/vgallery autoselect · " + (data.has(key) ? "✗" : "✓"));
+                }))
+                .sub("transfer", s -> gate(s, p, Feature.LOCK).permission("vystormgallery.lock").playerOnly()
+                        .arg(Arg.word("player")).executes(ctx -> {
+                            Player recipient = org.bukkit.Bukkit.getPlayerExact(ctx.get("player"));
+                            Painting painting = p.lookedAt(ctx.player());
+                            p.lang.send(ctx.player(), painting != null && p.lock.transfer(ctx.player(), painting, recipient) ? "paint.result-saved" : "denied");
+                        }))
+                .sub("change", s -> gate(s, p, Feature.MOTIF_MENU).playerOnly()
+                        .arg(Arg.word("motif").optional().suggests((ctx, prefix) -> p == null ? List.of() : p.changeNames(ctx.player())))
+                        .executes(ctx -> {
+                            String name = ctx.get("motif");
+                            if (name == null) p.handle(ctx.sender(), ctx.label(), "change");
+                            else p.handle(ctx.sender(), ctx.label(), "change", name);
+                        }))
                 .sub("reload", s -> s.permission("vystormgallery.admin").executes(ctx -> p.handle(ctx.sender(), ctx.label(), "reload")))
                 .build();
     }

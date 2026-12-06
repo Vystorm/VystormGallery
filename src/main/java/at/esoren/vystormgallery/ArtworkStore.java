@@ -16,11 +16,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
  * The artworks of the server: {@code artworks.yml} (metadata, reports, painting bans) and one indexed PNG per artwork
  * in {@code artworks/}. Every file is written through Core's atomic file helper (temporary file, then a move), so a
  * crash never leaves half a file; writes run in order on one background writer (the plugin waits for it on disable).
- * An index that cannot be read is kept aside by Core and the store stays read-only until the next start, so nothing
- * overwrites it. A PNG that cannot be read is kept aside as well and the artwork starts blank.
+ * Invalid indexes stay read-only until repaired and reloaded. Unreadable pictures remain in place and cannot be edited.
  */
 final class ArtworkStore {
-    enum Result { SAVED, INVALID, LIMIT, TOTAL_LIMIT, BANNED, DUPLICATE, MISSING, UNAVAILABLE }
+    enum Result { SAVED, INVALID, LIMIT, TOTAL_LIMIT, BANNED, DUPLICATE, MISSING, UNAVAILABLE, PENDING, REVIEW_HOLD }
     record Outcome(Result result, Artwork artwork) {}
     record Ban(UUID player, String name, String reason, String by, long at) {}
 
@@ -34,7 +33,11 @@ final class ArtworkStore {
     private final Map<Integer, Artwork> byMap = new HashMap<>();
     private final Map<UUID, Ban> bans = new LinkedHashMap<>();
     private PaintPalette palette = PaintPalette.DEFAULT;
-    private boolean readOnly;
+    private boolean readOnly, indexPending;
+    final Set<String> pendingActions = new LinkedHashSet<>();
+    private final java.util.concurrent.ConcurrentLinkedQueue<UUID> savedPixels = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    UUID nextSaved() { return savedPixels.poll(); }
+    boolean indexPending() { return indexPending; }
     private int perPlayer = DEFAULT_PER_PLAYER, total = DEFAULT_TOTAL, previewMap = -1;
 
     /** @param writer runs the file writes in order (one background thread on the server, the caller's thread in tests) */
@@ -55,27 +58,16 @@ final class ArtworkStore {
         try {
             previewMap = yaml.getInt("preview-map", -1);
             ConfigurationSection section = yaml.getConfigurationSection("artworks");
-            if (section != null) for (String key : section.getKeys(false)) {
+            if (section != null) for (String key : section.getKeys(false)) try {
                 ConfigurationSection a = section.getConfigurationSection(key);
                 if (a == null) throw new IllegalArgumentException("artwork " + key + " is not a section");
-                UUID id = UUID.fromString(key), artist = UUID.fromString(a.getString("artist", ""));
-                String name = a.getString("name", "");
-                if (!ExhibitionStore.text(name, NAME_LENGTH, false)) throw new IllegalArgumentException("artwork " + key + " has an invalid name");
-                Artwork artwork = new Artwork(id, artist, a.getString("artist-name", "?"), name, a.getLong("created", 0));
-                artwork.changed = a.getLong("changed", artwork.created);
-                artwork.mapId = a.getInt("map", -1);
-                artwork.hidden = a.getBoolean("hidden", false);
-                artwork.locked = a.getBoolean("locked", false);
-                artwork.copyAllowed = a.getBoolean("copy", false);
-                artwork.approved = a.getBoolean("approved", true);
-                for (Map<?, ?> raw : a.getMapList("reports")) {
-                    UUID by = UUID.fromString(String.valueOf(raw.get("by")));
-                    Object at = raw.get("at");
-                    artwork.reports.put(by, new Artwork.Report(by, String.valueOf(raw.get("name")), String.valueOf(raw.get("reason") == null ? "" : raw.get("reason")),
-                            at instanceof Number n ? n.longValue() : 0));
-                }
-                artworks.put(id, artwork);
+                Artwork artwork = decode(key, a);
+                UUID id = artwork.id;
                 if (artwork.mapId >= 0 && byMap.putIfAbsent(artwork.mapId, artwork) != null) throw new IllegalArgumentException("map " + artwork.mapId + " used twice");
+                artworks.put(id, artwork);
+            } catch (RuntimeException invalid) {
+                readOnly = true;
+                log.warning("Invalid artwork " + key + ": " + invalid.getMessage());
             }
             ConfigurationSection banned = yaml.getConfigurationSection("bans");
             if (banned != null) for (String key : banned.getKeys(false)) {
@@ -86,8 +78,32 @@ final class ArtworkStore {
             }
         } catch (RuntimeException failure) {
             artworks.clear(); byMap.clear(); bans.clear(); readOnly = true;
-            log.warning("artworks.yml was left unchanged and painting is read-only until the next start: " + failure.getMessage());
+            log.warning("artworks.yml was left unchanged and painting is read-only until repaired and reloaded: " + failure.getMessage());
         }
+    }
+
+    void reloadRepaired() { if (readOnly && Files.isRegularFile(index)) load(); }
+
+    private static Artwork decode(String key, ConfigurationSection a) {
+        UUID id = UUID.fromString(key), artist = UUID.fromString(a.getString("artist", ""));
+        String name = a.getString("name", "");
+        if (!ExhibitionStore.text(name, NAME_LENGTH, false)) throw new IllegalArgumentException("artwork " + key + " has an invalid name");
+        Artwork artwork = new Artwork(id, artist, a.getString("artist-name", "?"), name, a.getLong("created", 0));
+        artwork.changed = a.getLong("changed", artwork.created);
+        artwork.mapId = a.getInt("map", -1);
+        artwork.hidden = a.getBoolean("hidden", false);
+        artwork.locked = a.getBoolean("locked", false);
+        artwork.copyAllowed = a.getBoolean("copy", false);
+        artwork.approved = a.getBoolean("approved", true);
+        artwork.publishedSnapshot = a.getBoolean("published-snapshot", false);
+        artwork.submitted = a.getBoolean("submitted", true);
+        for (Map<?, ?> raw : a.getMapList("reports")) {
+            UUID by = UUID.fromString(String.valueOf(raw.get("by")));
+            Object at = raw.get("at");
+            artwork.reports.put(by, new Artwork.Report(by, String.valueOf(raw.get("name")), String.valueOf(raw.get("reason") == null ? "" : raw.get("reason")),
+                    at instanceof Number n ? n.longValue() : 0, Boolean.TRUE.equals(raw.get("snapshot"))));
+        }
+        return artwork;
     }
 
     boolean readOnly() { return readOnly; }
@@ -124,6 +140,11 @@ final class ArtworkStore {
         return list;
     }
 
+    List<Artwork> queue(boolean approvals) {
+        return artworks.values().stream().filter(a -> approvals ? !a.approved && a.submitted : !a.reports.isEmpty())
+                .sorted(Comparator.comparingLong(a -> approvals ? a.changed : a.reports.values().iterator().next().at())).toList();
+    }
+
     // ---- changes ----
 
     Outcome create(UUID artist, String artistName, String name, boolean unlimited, long now) {
@@ -136,7 +157,7 @@ final class ArtworkStore {
         Artwork artwork = new Artwork(UUID.randomUUID(), artist, artistName, clean, now);
         artwork.canvas(new PaintCanvas(PaintPalette.WHITE));
         artworks.put(artwork.id, artwork);
-        saveIndex();
+        if (!saveIndex()) { artworks.remove(artwork.id); return new Outcome(Result.UNAVAILABLE, null); }
         return new Outcome(Result.SAVED, artwork);
     }
 
@@ -148,8 +169,7 @@ final class ArtworkStore {
         if (artwork.mapId >= 0) byMap.remove(artwork.mapId);
         artwork.mapId = mapId;
         byMap.put(mapId, artwork);
-        saveIndex();
-        return Result.SAVED;
+        return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
     Result rename(Artwork artwork, String name) {
@@ -158,34 +178,97 @@ final class ArtworkStore {
         String clean = name == null ? "" : name.strip();
         if (!ExhibitionStore.text(clean, NAME_LENGTH, false)) return Result.INVALID;
         artwork.name = clean;
-        saveIndex();
-        return Result.SAVED;
+        return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
     /** Saves after the caller changed flags (hidden, locked, copy, approved). */
     Result flags(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
-        saveIndex();
-        return Result.SAVED;
+        return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
     Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now) {
+        return report(artwork, reporter, reporterName, reason, now, false);
+    }
+
+    Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now, boolean published) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         String text = reason == null ? "" : reason.strip();
         if (!ExhibitionStore.text(text, REASON_LENGTH, true)) return Result.INVALID;
         if (artwork.reports.containsKey(reporter) || artwork.artist.equals(reporter)) return Result.DUPLICATE;
-        artwork.reports.put(reporter, new Artwork.Report(reporter, reporterName, text, now));
-        saveIndex();
-        return Result.SAVED;
+        {
+            PaintCanvas current = published ? publishedPixels(artwork) : pixels(artwork);
+            if (current == null || artwork.keepFile) return Result.UNAVAILABLE;
+            try {
+                Path snapshot = reportFile(artwork, reporter);
+                Files.createDirectories(snapshot.getParent());
+                files.write(snapshot, ArtworkPng.write(current.copy(), palette));
+            } catch (IOException failure) { return Result.UNAVAILABLE; }
+        }
+        artwork.reports.put(reporter, new Artwork.Report(reporter, reporterName, text, now, true));
+        return saveIndex() ? Result.SAVED : Result.PENDING;
+    }
+
+    boolean persistCurrent(Artwork art) {
+        if (art.keepFile || readOnly) return false;
+        // Publication must follow any older pixel writes already queued for this work.
+        writePixels(art);
+        java.util.concurrent.CompletableFuture.runAsync(() -> {}, writer).join();
+        return !art.unsaved;
+    }
+
+    boolean publishPixels(Artwork art) {
+        PaintCanvas current = pixels(art);
+        if (art.keepFile) return false;
+        try {
+            Path directory = folder.resolve("approved");
+            Files.createDirectories(directory);
+            files.write(directory.resolve(art.id + ".png"), ArtworkPng.write(current.copy(), palette));
+            art.publishedPicture = new PaintCanvas(current.copy(), PaintPalette.WHITE);
+            art.publishedSnapshot = true;
+            return true;
+        } catch (IOException failure) { log.warning("Approved revision not saved: " + failure.getMessage()); return false; }
+    }
+
+    PaintCanvas publishedPixels(Artwork art) {
+        if (art == null || !art.publishedSnapshot) return null;
+        if (art.publishedPicture == null) try {
+            art.publishedPicture = new PaintCanvas(ArtworkPng.read(Files.readAllBytes(folder.resolve("approved").resolve(art.id + ".png")), palette), PaintPalette.WHITE);
+        } catch (IOException failure) { log.warning("Approved revision unavailable: " + failure.getMessage()); }
+        return art.publishedPicture;
+    }
+
+    PaintCanvas reviewPixels(Artwork artwork) {
+        if (artwork == null) return null;
+        if (artwork.reports.isEmpty()) return pixels(artwork);
+        return reviewPixels(artwork, artwork.reports.keySet().iterator().next());
+    }
+
+    private Path reportFile(Artwork artwork, UUID reporter) {
+        return folder.resolve("reported").resolve(artwork.id.toString()).resolve(reporter + ".png");
+    }
+
+    PaintCanvas reviewPixels(Artwork artwork, UUID reporter) {
+        if (artwork == null || !artwork.reports.containsKey(reporter)) return null;
+        Path snapshot = reportFile(artwork, reporter);
+        if (!artwork.reports.get(reporter).snapshot()) return pixels(artwork); // reports made before snapshots were introduced
+        return artwork.reportedPictures.computeIfAbsent(reporter, id -> {
+            try { return new PaintCanvas(ArtworkPng.read(Files.readAllBytes(snapshot), palette), PaintPalette.WHITE); }
+            catch (IOException failure) { log.warning("Report snapshot unavailable: " + failure.getMessage()); return null; }
+        });
     }
 
     Result clearReports(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
+        var reporters = Set.copyOf(artwork.reports.keySet());
+        artwork.reportedPictures.clear();
         artwork.reports.clear();
-        saveIndex();
+        if (!saveIndex()) return Result.PENDING;
+        for (UUID reporter : reporters) try { Files.deleteIfExists(reportFile(artwork, reporter)); }
+        catch (IOException failure) { log.warning("Resolved report snapshot retained: " + failure.getMessage()); }
         return Result.SAVED;
     }
 
@@ -195,17 +278,63 @@ final class ArtworkStore {
      */
     Result delete(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
-        if (artwork == null || artworks.remove(artwork.id) == null) return Result.MISSING;
+        if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
+        Path archive = folder.resolve("deleted");
+        try {
+            PaintCanvas canvas = pixels(artwork);
+            if (artwork.keepFile) return Result.UNAVAILABLE;
+            Files.createDirectories(archive);
+            files.write(archive.resolve(artwork.id + ".png"), ArtworkPng.write(canvas.copy(), palette));
+            YamlConfiguration metadata = new YamlConfiguration();
+            encode(metadata, "", artwork);
+            files.write(archive.resolve(artwork.id + ".yml"), metadata);
+        } catch (IOException failure) {
+            log.warning("Archive failed for " + artwork.id + ": " + failure.getMessage());
+            return Result.UNAVAILABLE;
+        }
+        artworks.remove(artwork.id);
         if (artwork.mapId >= 0) byMap.remove(artwork.mapId, artwork);
-        Path png = pixelFile(artwork);
-        Path target = folder.resolve("deleted").resolve(artwork.id + ".png");
-        saveIndex(); // the index first: a crash in between leaves an orphan picture, never an entry without one
+        if (!saveIndex()) {
+            artworks.put(artwork.id, artwork);
+            if (artwork.mapId >= 0) byMap.put(artwork.mapId, artwork);
+            return Result.UNAVAILABLE;
+        }
         writer.execute(() -> {
-            try {
-                if (Files.isRegularFile(png)) { Files.createDirectories(target.getParent()); Files.move(png, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
-            } catch (IOException failure) { log.warning("Deleted artwork " + artwork.id + ": its picture could not be moved to artworks/deleted: " + failure.getMessage()); }
+            try { Files.deleteIfExists(pixelFile(artwork)); }
+            catch (IOException failure) { log.warning("Archived original retained: " + failure.getMessage()); }
         });
         return Result.SAVED;
+    }
+
+    List<String> archived(String prefix) {
+        Path archive = folder.resolve("deleted");
+        if (!Files.isDirectory(archive)) return List.of();
+        try (var files = Files.list(archive)) {
+            return files.map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".yml") && name.startsWith(prefix))
+                    .map(name -> name.substring(0, name.length() - 4)).filter(name -> find(name) == null).sorted().limit(50).toList();
+        } catch (IOException failure) { return List.of(); }
+    }
+
+    Result restore(UUID id) {
+        if (readOnly || artworks.containsKey(id)) return Result.UNAVAILABLE;
+        Path archive = folder.resolve("deleted");
+        try {
+            YamlConfiguration meta = new YamlConfiguration();
+            meta.load(archive.resolve(id + ".yml").toFile());
+            Artwork art = decode(id.toString(), meta);
+            if (art.mapId >= 0 && byMap.containsKey(art.mapId)) return Result.DUPLICATE;
+            byte[] png = Files.readAllBytes(archive.resolve(id + ".png"));
+            art.canvas(new PaintCanvas(ArtworkPng.read(png, palette), PaintPalette.WHITE));
+            // Finish earlier moves and writes before publishing the restored index entry.
+            java.util.concurrent.CompletableFuture.runAsync(() -> {}, writer).join();
+            files.write(pixelFile(art), png);
+            artworks.put(id, art);
+            if (art.mapId >= 0) byMap.put(art.mapId, art);
+            return saveIndex() ? Result.SAVED : Result.PENDING;
+        } catch (Exception failure) {
+            log.warning("Restore failed for " + id + ": " + failure.getMessage());
+            return Result.UNAVAILABLE;
+        }
     }
 
     Ban ban(UUID player) { return bans.get(player); }
@@ -216,15 +345,13 @@ final class ArtworkStore {
         String text = reason == null ? "" : reason.strip();
         if (!ExhibitionStore.text(text, REASON_LENGTH, true)) return Result.INVALID;
         bans.put(player, new Ban(player, name, text, by, now));
-        saveIndex();
-        return Result.SAVED;
+        return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
     Result unban(UUID player) {
         if (readOnly) return Result.UNAVAILABLE;
         if (bans.remove(player) == null) return Result.MISSING;
-        saveIndex();
-        return Result.SAVED;
+        return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
     int previewMap() { return previewMap; }
@@ -239,7 +366,7 @@ final class ArtworkStore {
         if (artwork.loaded()) return artwork.canvas();
         Path file = pixelFile(artwork);
         PaintCanvas canvas = new PaintCanvas(PaintPalette.WHITE);
-        if (Files.isRegularFile(file)) {
+        if (!Files.notExists(file)) {
             byte[] bytes;
             try { bytes = Files.readAllBytes(file); }
             catch (IOException unreadable) {
@@ -251,29 +378,37 @@ final class ArtworkStore {
             try {
                 canvas = new PaintCanvas(ArtworkPng.read(bytes, palette), PaintPalette.WHITE);
             } catch (IOException | RuntimeException failure) {
-                Path aside = files.moveAside(file);
-                if (aside.equals(file)) artwork.keepFile = true;
+                artwork.keepFile = true;
                 log.warning("Artwork " + artwork.id + " (" + artwork.name + "): its picture could not be read (" + failure.getMessage()
-                        + ") and was kept as " + aside.getFileName() + "; the artwork starts blank.");
+                        + "); original retained, editing disabled.");
             }
         }
         artwork.canvas(canvas);
         return canvas;
     }
 
-    /** Writes unsaved pixels: encoded now (server thread), written by the background writer. */
+    /** Encode on the server thread and clear the dirty revision after its atomic write completes. */
     void savePixels(Artwork artwork) { if (writePixels(artwork)) saveIndex(); }
 
     private boolean writePixels(Artwork artwork) {
-        if (readOnly || artwork.keepFile || !artwork.loaded() || !artwork.unsaved || artworks.get(artwork.id) != artwork) return false;
+        if (readOnly || artwork.keepFile || !artwork.loaded() || !artwork.unsaved || artwork.queuedRevision == artwork.revision || artworks.get(artwork.id) != artwork) return false;
         byte[] png;
         try { png = ArtworkPng.write(artwork.canvas().copy(), palette); }
         catch (IOException failure) { log.log(Level.WARNING, "Artwork " + artwork.id + " not saved", failure); return false; }
-        artwork.unsaved = false;
         Path file = pixelFile(artwork);
+        long revision = artwork.revision;
+        artwork.queuedRevision = revision;
         writer.execute(() -> {
-            try { Files.createDirectories(folder); files.write(file, png); }
-            catch (IOException failure) { log.warning("Artwork " + artwork.id + " (" + artwork.name + ") not saved: " + failure.getMessage()); }
+            try {
+                Files.createDirectories(folder);
+                files.write(file, png);
+                synchronized (artwork) {
+                    artwork.persistedRevision = revision;
+                    if (artwork.revision == revision) artwork.unsaved = false;
+                }
+                savedPixels.add(artwork.id);
+            }
+            catch (IOException failure) { if (artwork.queuedRevision == revision) artwork.queuedRevision = -1; log.warning("Artwork " + artwork.id + " (" + artwork.name + ") not saved: " + failure.getMessage()); }
         });
         return true;
     }
@@ -281,14 +416,37 @@ final class ArtworkStore {
     /** Saves every artwork with unsaved pixels. */
     void saveAll() {
         boolean any = false;
-        for (Artwork artwork : List.copyOf(artworks.values())) if (artwork.unsaved) { any = true; writePixels(artwork); }
-        if (any) saveIndex();
+        for (Artwork artwork : List.copyOf(artworks.values())) if (artwork.unsaved) any |= writePixels(artwork);
+        if (any || indexPending) saveIndex();
     }
 
     // ---- index ----
 
-    private void saveIndex() {
-        if (readOnly) return;
+    private static void encode(YamlConfiguration y, String p, Artwork a) {
+        y.set(p + "artist", a.artist.toString());
+        y.set(p + "artist-name", a.artistName);
+        y.set(p + "name", a.name);
+        y.set(p + "created", a.created);
+        y.set(p + "changed", a.changed);
+        y.set(p + "size", a.size());
+        y.set(p + "map", a.mapId);
+        y.set(p + "hidden", a.hidden);
+        y.set(p + "locked", a.locked);
+        y.set(p + "copy", a.copyAllowed);
+        y.set(p + "approved", a.approved);
+        y.set(p + "published-snapshot", a.publishedSnapshot);
+        y.set(p + "submitted", a.submitted);
+        List<Map<String, Object>> reports = new ArrayList<>();
+        for (Artwork.Report r : a.reports.values()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("by", r.reporter().toString()); row.put("name", r.reporterName()); row.put("reason", r.reason()); row.put("at", r.at()); row.put("snapshot", r.snapshot());
+            reports.add(row);
+        }
+        y.set(p + "reports", reports);
+    }
+
+    private boolean saveIndex() {
+        if (readOnly) return false;
         YamlConfiguration y = new YamlConfiguration();
         y.options().setHeader(List.of("Vystorm Gallery artworks: painted pictures (pixels in artworks/<id>.png). Edit only while the server is stopped."));
         y.set("version", 1);
@@ -296,24 +454,7 @@ final class ArtworkStore {
         y.createSection("artworks");
         for (Artwork a : artworks.values()) {
             String p = "artworks." + a.id + ".";
-            y.set(p + "artist", a.artist.toString());
-            y.set(p + "artist-name", a.artistName);
-            y.set(p + "name", a.name);
-            y.set(p + "created", a.created);
-            y.set(p + "changed", a.changed);
-            y.set(p + "size", a.size());
-            y.set(p + "map", a.mapId);
-            y.set(p + "hidden", a.hidden);
-            y.set(p + "locked", a.locked);
-            y.set(p + "copy", a.copyAllowed);
-            y.set(p + "approved", a.approved);
-            List<Map<String, Object>> reports = new ArrayList<>();
-            for (Artwork.Report r : a.reports.values()) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                row.put("by", r.reporter().toString()); row.put("name", r.reporterName()); row.put("reason", r.reason()); row.put("at", r.at());
-                reports.add(row);
-            }
-            y.set(p + "reports", reports);
+            encode(y, p, a);
         }
         y.createSection("bans");
         for (Ban b : bans.values()) {
@@ -321,9 +462,16 @@ final class ArtworkStore {
             y.set(p + "name", b.name()); y.set(p + "reason", b.reason()); y.set(p + "by", b.by()); y.set(p + "at", b.at());
         }
         byte[] bytes = y.saveToString().getBytes(StandardCharsets.UTF_8);
-        writer.execute(() -> {
-            try { Files.createDirectories(index.getParent()); files.write(index, bytes); }
-            catch (IOException failure) { log.warning("artworks.yml not saved: " + failure.getMessage()); }
-        });
+        try {
+            Files.createDirectories(index.getParent());
+            files.write(index, bytes);
+            indexPending = false;
+            pendingActions.clear();
+            return true;
+        } catch (IOException failure) {
+            indexPending = true;
+            log.warning("artworks.yml pending: " + failure.getMessage());
+            return false;
+        }
     }
 }

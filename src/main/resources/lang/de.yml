@@ -1,11 +1,11 @@
-scroll-hint: "<gold>Mausrad: <yellow>{count}</yellow> Motive durchblättern <gray>– Rechtsklick behält es"
+scroll-hint: "{count} Kandidaten je nach Wandfläche. Scrollen, zum Behalten wegschauen oder rechtsklicken. · /vgallery cancel"
 changed: "<gold>🖼 <yellow>{art}</yellow> <gray>{size} · {pos}/{total}"
 kept: "<green>Gemälde behalten: <yellow>{art}"
 ended: "<gray>Gemälde-Auswahl beendet."
 no-options: "<gray>Hier passt kein anderes Motiv."
 denied: "<red>Dafür fehlt dir die Berechtigung."
 reloaded: "<green>Vystorm Gallery neu geladen ({count} Motive bekannt)."
-usage: "<gray>/{label} [menu] | random | (Motivname) | lock | slideshow | reload | rückgängig | motivliste"
+usage: "<gray>/{label} [Motiv | menü | zufall | sperren | diashow | neuladen | rückgängig | motivliste | album | exhibitions | kunstwerke | melden | help]"
 brush-lore: "<gray>Motiv: <yellow>{art}</yellow> – Rechtsklick auf ein Gemälde überträgt es"
 brush-copied: "<green>Der Pinsel trägt <yellow>{art}</yellow>. Rechtsklick auf ein anderes Gemälde überträgt es."
 brush-empty: "<gray>Schleichen + Rechtsklick mit dem Pinsel auf ein Gemälde nimmt sein Motiv auf."
@@ -23,7 +23,7 @@ locked: "<green>Gemälde gesperrt. Nur du kannst es jetzt ändern oder abnehmen.
 unlocked: "<gray>Gemälde entsperrt."
 locked-by: "<red>Dieses Gemälde ist von <yellow>{owner}</yellow> gesperrt."
 feature-off: "<gray>Diese Funktion ist auf diesem Server ausgeschaltet."
-slideshow-on: "<green>Diashow gestartet: alle <yellow>{time}</yellow> ein neues Motiv."
+slideshow-on: "<green>Diashow-Intervall · <yellow>{time}</yellow>"
 slideshow-off: "<gray>Diashow beendet."
 slideshow-usage: "<gray>/{label} slideshow (Sekunden, z. B. 30 oder 5m) | off"
 menu-lock: "<yellow>Gemälde sperren"
@@ -60,7 +60,7 @@ playlist-removed: "<green>Aktuelles Motiv entfernt. Eine leere Liste nutzt alle 
 
 commands:
   vgallery:
-    description: "Gemälde: Motivmenü, Zufallsmotiv, Motiv nach Name, Sperre und Diashow"
+    description: "Öffne die Galerie oder wähle ein Motiv, wenn du ein Gemälde ansiehst."
     aliases: [gemaelde, gemälde]
     args:
       motif: MOTIV
@@ -79,6 +79,11 @@ commands:
         name: menü
         aliases: [menue]
         description: "Motivmenü des Gemäldes, das du ansiehst"
+      change:
+        name: ändern
+        description: "Ein passendes Motiv per Name oder Vorschau wählen."
+        args:
+          motif: MOTIV
       random:
         name: zufall
         aliases: [zufällig]
@@ -87,6 +92,15 @@ commands:
         name: rückgängig
         aliases: []
         description: "Deinen letzten Motivwechsel am angesehenen Gemälde rückgängig machen"
+      cancel:
+        name: cancel
+        description: "Motivauswahl abbrechen"
+      autoselect:
+        name: autoselect
+        description: "Automatische Auswahl umschalten"
+      transfer:
+        name: transfer
+        description: "Gemälde übertragen"
       lock:
         name: sperren
         aliases: [sperre]
@@ -172,6 +186,11 @@ menu-playlist-keep-lore: "<gray>Klick: abbrechen"
 
 # Free feature release: exhibitions
 exhibitions:
+  edit-caption: "Beschriftung bearbeiten"
+  end-tour: "Führung beenden"
+  result-empty: "Füge vor dem Veröffentlichen ein Gemälde hinzu."
+  result-target: "Schau das Gemälde an, das du hinzufügen möchtest."
+  remove-hint: "Klick: Beschriftung bearbeiten. Umschalt-Klick: entfernen."
   previous: "Vorherige Seite"
   next: "Nächste Seite"
   name-prompt: "Ausstellungsname: 1–24 Buchstaben, Zahlen, _ oder -"
@@ -185,7 +204,6 @@ exhibitions:
   description-prompt: "Beschreibung (höchstens 240 Zeichen)"
   loaded: "Gemälde ist derzeit geladen"
   unloaded: "Gemälde ungeladen oder entfernt; gespeicherte Angaben werden angezeigt"
-  remove-hint: "Shift-Klick: entfernen; Gemäldeänderungen setzen Stimmen zurück"
   view-hint: "Besuche diese Koordinaten, um das Original zu sehen"
   back: "Zurück zu den Ausstellungen"
   add: "Angesehenes Gemälde hinzufügen"
@@ -199,7 +217,7 @@ exhibitions:
   result-saved: "<green>Ausstellung gespeichert."
   result-missing: "<red>Ausstellung nicht gefunden."
   result-denied: "<red>Diese Aktion ist für diese Ausstellung oder dieses Gemälde nicht erlaubt."
-  result-invalid: "<red>Ungültiger/doppelter Name oder Text, oder keine Gemälde zum Veröffentlichen."
+  result-invalid: "<red>Ungültiger/doppelter Name oder Text."
   result-limit: "<red>Limit: {exhibitions} Ausstellungen pro Spieler, {paintings} Gemälde pro Ausstellung."
   result-unavailable: "<red>Ausstellungsspeicher nicht verfügbar; Änderungen nicht gespeichert."
   usage: "/vgallery exhibitions [create NAME | open NAME | add NAME | title NAME TEXT | description NAME TEXT | caption NAME TEXT | tour NAME | stop-tour | publish NAME | hide NAME | delete NAME]"
@@ -266,12 +284,13 @@ panel:
   playlist-add: "Motiv anfügen"
   playlist-add-desc: "Hängt das aktuelle Motiv des Gemäldes an die Motivliste an."
   playlist-clear: "Liste leeren"
-  playlist-clear-confirm: "Die ganze Motivliste leeren? Die Diashow nutzt dann wieder alle erlaubten Motive."
+  playlist-clear-confirm: "({count}) Die ganze Motivliste leeren? Die Diashow nutzt dann wieder alle erlaubten Motive."
   random: "Zufall"
   random-desc: "Hängt ein zufälliges Motiv auf, das an die Wand passt."
   undo: "Rückgängig"
   undo-desc: "Holt das Motiv vor deiner letzten Änderung zurück."
 switches:
+  album-rewards: "EP und Befehlsbelohnungen für vollständige Motivgruppen vergeben"
   gallery: "Das ganze Plugin: Gemälde, Menüs, Diashows und Führungen"
   scroll: "Blättermodus: Gemälde rechtsklicken und scrollen"
   sneak-flip: "Schleichen und Rechtsklick blättert ein Motiv weiter"
@@ -294,9 +313,10 @@ switches:
   tours: "Führungen durch Ausstellungen"
   protection-check: "Schutz-Plugins vor einer Änderung fragen"
   rankings: "Ranglisten gallery:votes und gallery:paintings für Tafeln und Platzhalter (braucht Vystorm Core 0.67.0)"
-  tutorial: "Tutorial im Hauptmenü (braucht einen Neustart)"
+  tutorial: "Tutorial im Hauptmenü"
   painting: "Malen im Spiel: Kunstwerke auf Karten, die Staffelei und Meine Kunstwerke"
   paint-screen: "Malbildschirm für Clients, die Karten in Vystorm Screens zeigen"
+  paint-frame-map: "Eine leere Karte wird beim Einsetzen in einen leeren Rahmen zum Kunstwerk"
   paint-protect: "Nur der Künstler und das Team nehmen ein Kunstwerk aus seinem Rahmen"
   paint-reports: "Spieler melden Kunstwerke dem Team"
   paint-approval: "Neue und geänderte Kunstwerke warten auf die Freigabe des Teams"
@@ -311,6 +331,7 @@ placeholder:
   touring: "true oder false: der Spieler ist auf einer Führung"
 feature-needs: "<red>Dafür braucht es „{name}“ ({switch}), das auf diesem Server ausgeschaltet ist."
 switch-names:
+  album-rewards: "Albumbelohnungen"
   gallery: "Galerie"
   scroll: "Scrollmodus"
   sneak-flip: "Umblättern mit Schleichklick"
@@ -336,6 +357,7 @@ switch-names:
   tutorial: "Tutorial"
   painting: "Malen"
   paint-screen: "Malbildschirm"
+  paint-frame-map: "Leere Karten als Leinwände"
   paint-protect: "Rahmenschutz für Kunstwerke"
   paint-reports: "Kunstwerk-Meldungen"
   paint-approval: "Kunstwerk-Freigabe"
@@ -348,9 +370,18 @@ rankings:
     label: "Ausgestellte Gemälde"
     description: "Gemälde in den veröffentlichten Ausstellungen eines Spielers"
 paint:
+  state-published-draft: "Freigegebenes Bild sichtbar, Änderungen warten auf Freigabe"
+  submit: "Überarbeitete Fassung einreichen"
+  slide-candidates: "Andere Motive vor Platzprüfung: {count}"
+  slide-paused: "In diesem Gebiet pausiert · {count} Alternativen"
+  result-pending: "Speichern ausstehend. Neuer Versuch folgt."
+  review-hold: "{name} wird geprüft. Löschbare Werke: {works}."
+  tour-unavailable: "Halt fehlt. Ohne Belohnung überspringen: /vgallery exhibitions skip"
+  tour-resume: "Binnen 24 Stunden fortsetzen: /vgallery exhibitions resume"
+  tour-advance: "Schau das Werk an und nutze /vgallery exhibitions next"
   brush-name: "<gold>Pinsel"
   brush-lore-hold: "<gray>Rechtsklick halten auf dein Kunstwerk: malen"
-  brush-lore-left: "<gray>Linksklick: ein Punkt · Schleichen + links: rückgängig"
+  brush-lore-left: "Für Linien und Rechtecke rechts halten. Schleichen + links macht rückgängig."
   brush-lore-menu: "<gray>Schleichen + Rechtsklick: Werkzeuge und Farben"
   brush-lore-scroll: "<gray>Schleichen + Mausrad: nächstes Werkzeug"
   canvas-name: "<gold>Kunstwerk: {name}"
@@ -364,6 +395,7 @@ paint:
   mirror-on: "Spiegel "
   created: "<green>Neues Kunstwerk <yellow>{name}</yellow> liegt in deinem Inventar."
   created-hint: "<gray>Häng die Karte in einen Rahmen, nimm den Pinsel, schau sie an und halte die rechte Maustaste. Schleichen + Rechtsklick öffnet die Farben."
+  framed-hint: "<gray>Hol dir mit /vgallery artworks brush einen Pinsel und halte die rechte Maustaste auf der Leinwand gedrückt, um zu malen."
   created-pending: "<gray>Häng die Karte in einen Rahmen und male sie mit dem Pinsel. Andere sehen sie erst, wenn das Team sie freigegeben hat."
   brush-given: "<green>Hier ist dein Pinsel."
   copy-given: "<green>Eine weitere Karte von <yellow>{name}</yellow> liegt in deinem Inventar."
@@ -382,7 +414,7 @@ paint:
   redone: "<green>Wiederhergestellt. <gray>Noch {steps} Schritte lassen sich wiederherstellen."
   cleared: "<green>{name} ist wieder leer. <gray>Mit Rückgängig kommt das Bild zurück."
   reported: "<green>Danke: <yellow>{name}</yellow> wurde dem Team gemeldet."
-  report-wait: "<gray>Bitte warte ein paar Sekunden bis zur nächsten Meldung."
+  report-wait: "Warte noch {seconds} s."
   report-duplicate: "<gray>Du hast dieses Kunstwerk schon gemeldet, oder es ist dein eigenes."
   report-notice: "<gold>Meldung zu einem Kunstwerk: <yellow>{name}</yellow> von {artist}, gemeldet von {reporter} ({count} Meldungen). <gray>/vgallery artworks review"
   preview-shown: "<green>Die Vorschaukarte zeigt <yellow>{name}</yellow> von {artist} (nur für dich)."
@@ -392,7 +424,7 @@ paint:
   screen-hint: "<gray>Klicke oder halte rechts auf der Leinwand zum Malen, klicke darunter eine Farbe an."
   screen-close: "Schließen"
   screen-status: "<gold>{tool}</gold> <gray>{colour} {mirror}"
-  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID | ban PLAYER REASON | unban PLAYER | bans"
+  usage: "<gray>/vgallery artworks [new NAME | brush | tools | list] · staff: review | info ID | hide ID | show ID | lock ID | unlock ID | approve ID | dismiss ID | delete ID [confirm] | ban PLAYER REASON | unban PLAYER | bans"
   unknown-artwork: "<red>Kein Kunstwerk mit der ID <yellow>{id}</yellow> (die ersten 4 oder mehr Zeichen reichen)."
   unknown-player: "<red>Kein Spieler <yellow>{player}</yellow> ist online oder als Künstler bekannt."
   list-head: "<gold>Kunstwerke von {player}: {count}"
@@ -403,10 +435,10 @@ paint:
   ban-done: "<green>{player} darf nicht mehr malen."
   unban-done: "<green>{player} darf wieder malen."
   moderated-hide: "<green>{name} von {artist} ist jetzt versteckt."
-  moderated-show: "<green>{name} von {artist} ist wieder sichtbar."
+  moderated-show: "{name} · {artist} · {state}"
   moderated-lock: "<green>{name} von {artist} ist jetzt gesperrt."
   moderated-unlock: "<green>{name} von {artist} ist wieder entsperrt."
-  moderated-approve: "<green>{name} von {artist} ist freigegeben und für alle sichtbar."
+  moderated-approve: "Freigegeben · {name} · {artist} · {state}"
   moderated-dismiss: "<green>Die Meldungen zu {name} von {artist} wurden verworfen."
   moderated-delete: "<green>{name} von {artist} wurde gelöscht."
   result-saved: "<green>Gespeichert."
@@ -562,3 +594,15 @@ area-flag:
   paint-artworks-desc: "Spieler können hier nicht auf Leinwänden malen."
   guided-tours: "Führungen"
   guided-tours-desc: "Spieler können hier keine Führung beginnen."
+
+qol:
+  hub: "Galerie"
+  hub-lore: "Album, Ausstellungen und Kunstwerke öffnen"
+  report: "{name} von {artist} melden"
+  reason: "Grund (optional)"
+  remove: "{motif} bei {x}, {y}, {z} entfernen? Alle Stimmen verfallen. Ohne Gemälde wird die Ausstellung privat."
+  delete: "{name} von {artist} ({id}) löschen?"
+  console-delete: "Zum Löschen von {name} von {artist}: /vgallery artworks delete {id} confirm"
+  filter: "Nach Namen filtern"
+  clear-filter: "Filter löschen"
+  filter-prompt: "Teil des Namens eingeben"

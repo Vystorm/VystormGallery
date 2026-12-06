@@ -26,7 +26,7 @@ final class EaselPen {
     private final PaintBrush brush;
     private final int repeat, hold;
     private Target target;
-    private boolean down, acted;
+    private boolean down, acted, picked;
     private long lastPress;
     private int last = NONE, anchor = NONE;
     private final int[] pending = new int[32];
@@ -51,11 +51,13 @@ final class EaselPen {
      */
     void press(long tick, Target on, int point) {
         if (on == null) return;
-        if (down && on != target) end();
+        if (down && picked && tick - lastPress <= hold) { lastPress = tick; return; }
+        if (down && (on != target || tick - lastPress > hold)) end();
         if (!down) {
             down = true;
             target = on;
             acted = false;
+            picked = false;
             last = NONE;
             anchor = NONE;
             pendingCount = 0;
@@ -117,6 +119,7 @@ final class EaselPen {
     }
 
     private void apply(int point) {
+        if (picked) return;
         PaintTool tool = brush.tool();
         PaintCanvas canvas = target.canvas();
         if (tool.strokes()) {
@@ -134,7 +137,7 @@ final class EaselPen {
         } else if (!acted && point != NONE) {
             acted = true;
             if (tool == PaintTool.FILL) canvas.fill(x(point), y(point), brush.colour());
-            else brush.picked(canvas.get(x(point), y(point)));
+            else { brush.picked(canvas.get(x(point), y(point))); picked = true; }
         }
     }
 }

@@ -39,6 +39,8 @@ final class MotifAlbum {
     boolean has(String key) { return found.contains(key); }
     int count() { return found.size(); }
 
+    long count(List<Cycle.Variant> collectible) { return collectible.stream().filter(v -> has(v.key())).count(); }
+
     static String size(Cycle.Variant v) { return v.width() + "×" + v.height(); }
 
     /** Size groups of all motifs, smallest area first, with this player's progress. */

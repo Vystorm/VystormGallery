@@ -9,8 +9,8 @@ import org.bukkit.entity.Player;
  * for staff, and every moderation action works from the console (an audit line is logged for each).
  */
 final class PaintCommands {
-    static final List<String> PLAYER = List.of("new", "brush", "tools", "list");
-    static final List<String> STAFF = List.of("review", "info", "hide", "show", "lock", "unlock", "approve", "dismiss", "delete", "ban", "unban", "bans");
+    static final List<String> PLAYER = List.of("new", "brush", "tools", "list", "submit");
+    static final List<String> STAFF = List.of("review", "info", "hide", "show", "lock", "unlock", "approve", "dismiss", "delete", "ban", "unban", "bans", "restore");
 
     private PaintCommands() {}
 
@@ -21,6 +21,23 @@ final class PaintCommands {
         if (sender instanceof Player) options.addAll(PLAYER);
         if (paint == null || paint.moderator(sender)) options.addAll(STAFF);
         return options.stream().filter(a -> a.startsWith(typed)).toList();
+    }
+
+    static List<String> complete(PaintFeature paint, CommandSender sender, String[] words, String prefix) {
+        if (words.length <= 2) return suggest(paint, sender, prefix);
+        if (paint == null || !paint.moderator(sender)) return List.of();
+        String action = words[1].toLowerCase(Locale.ROOT);
+        String typed = words[words.length - 1].toLowerCase(Locale.ROOT);
+        if (words.length == 4 && action.equals("delete") && !(sender instanceof Player) && "confirm".startsWith(typed)) return List.of("confirm");
+        if (words.length != 3) return List.of();
+        java.util.stream.Stream<String> candidates = switch (action) {
+            case "info", "hide", "show", "lock", "unlock", "approve", "dismiss", "delete" -> paint.store.all().stream().map(a -> a.id.toString());
+            case "restore" -> paint.store.archived(typed).stream();
+            case "unban" -> paint.store.bans().stream().map(ArtworkStore.Ban::name);
+            case "ban" -> org.bukkit.Bukkit.getOnlinePlayers().stream().map(Player::getName);
+            default -> java.util.stream.Stream.empty();
+        };
+        return candidates.filter(s -> s.toLowerCase(Locale.ROOT).startsWith(typed)).sorted().toList();
     }
 
     static void run(PaintFeature paint, CommandSender sender, String input) {
@@ -36,6 +53,10 @@ final class PaintCommands {
             switch (action) {
                 case "new" -> paint.create(player, args.length > 1 ? String.join(" ", Arrays.copyOfRange(args, 1, args.length)) : null);
                 case "brush" -> paint.giveBrush(player);
+                case "submit" -> {
+                    Artwork a = args.length > 1 ? paint.store.find(args[1]) : paint.painter(player).current;
+                    paint.result(player, paint.submit(player, a));
+                }
                 case "tools" -> paint.menus.openTools(player);
                 default -> list(paint, sender, player.getUniqueId(), player.getName());
             }
@@ -45,8 +66,33 @@ final class PaintCommands {
         if (!paint.moderator(sender)) { paint.lang().send(sender, "denied"); return; }
         switch (action) {
             case "review" -> {
-                if (player != null) paint.menus.openReview(player);
-                else for (Artwork a : paint.store.review()) line(paint, sender, a);
+                if (paint.store.indexPending()) { paint.result(sender, ArtworkStore.Result.PENDING); for (String pending : paint.store.pendingActions) sender.sendMessage(pending); }
+                if (player != null && args.length > 1) {
+                    Artwork chosen = paint.store.find(args[1]);
+                    if (chosen != null) paint.menus.reviewDetail(player, chosen.id, false);
+                    else paint.result(player, ArtworkStore.Result.MISSING);
+                } else if (player != null) paint.menus.openReview(player);
+                else {
+                    List<Artwork> works = paint.store.review();
+                    int pages = Math.max(1, (works.size() + 19) / 20);
+                    int page = 1;
+                    if (args.length > 1) try { page = Math.clamp(Integer.parseInt(args[1]), 1, pages); }
+                    catch (NumberFormatException invalid) { paint.lang().send(sender, "paint.usage"); return; }
+                    paint.lang().send(sender, "paint.menu-review-title", "count", works.size());
+                    if (works.isEmpty()) paint.lang().send(sender, "paint.menu-review-empty");
+                    else {
+                        sender.sendMessage("/vgallery artworks review " + page + " / " + pages);
+                        for (Artwork a : works.subList((page - 1) * 20, Math.min(page * 20, works.size()))) line(paint, sender, a);
+                    }
+                }
+            }
+            case "restore" -> {
+                try {
+                    UUID id = UUID.fromString(args.length > 1 ? args[1] : "");
+                    var result = paint.store.restore(id);
+                    if (result == ArtworkStore.Result.SAVED) paint.maps.attach(paint.maps.view(paint.store.get(id)));
+                    paint.result(sender, result);
+                } catch (IllegalArgumentException invalid) { paint.result(sender, ArtworkStore.Result.INVALID); }
             }
             case "bans" -> {
                 Collection<ArtworkStore.Ban> bans = paint.store.bans();
@@ -68,11 +114,22 @@ final class PaintCommands {
                 if (artwork == null) { paint.lang().send(sender, "paint.unknown-artwork", "id", args[1]); return; }
                 if (action.equals("info")) { info(paint, sender, artwork); return; }
                 PaintFeature.Moderation moderation = PaintFeature.Moderation.valueOf(action.toUpperCase(Locale.ROOT));
-                ArtworkStore.Result result = paint.moderate(sender, artwork, moderation);
-                if (result == ArtworkStore.Result.SAVED) paint.lang().send(sender, "paint.moderated-" + action, "name", artwork.name, "artist", artwork.artistName);
-                else paint.result(sender, result);
+                if (moderation == PaintFeature.Moderation.DELETE) {
+                    if (player != null) { paint.confirmDeletion(player, artwork); return; }
+                    if (args.length != 3 || !args[2].equalsIgnoreCase("confirm") || !args[1].equalsIgnoreCase(artwork.id.toString())) {
+                        paint.lang().send(sender, "qol.console-delete", "name", artwork.name, "artist", artwork.artistName, "id", artwork.id); return;
+                    }
+                }
+                apply(paint, sender, artwork, moderation);
             }
         }
+    }
+
+    static void apply(PaintFeature paint, CommandSender sender, Artwork artwork, PaintFeature.Moderation moderation) {
+        String action = moderation.name().toLowerCase(Locale.ROOT);
+        ArtworkStore.Result result = paint.moderate(sender, artwork, moderation);
+        if (result == ArtworkStore.Result.SAVED) paint.lang().send(sender, "paint.moderated-" + action, "name", artwork.name, "artist", artwork.artistName, "state", paint.lang().plain(sender, artwork.hidden ? "paint.state-hidden" : paint.approval() && !artwork.approved ? artwork.publishedSnapshot ? "paint.state-published-draft" : "paint.state-pending" : "paint.state-visible"));
+        else paint.result(sender, result);
     }
 
     private static void list(PaintFeature paint, CommandSender sender, UUID artist, String name) {

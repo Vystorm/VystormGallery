@@ -21,17 +21,17 @@ class GalleryPanelsTest {
     MockedStatic<Panels> api;
     Map<String, PanelSpec> specs;
     @BeforeEach void setup() {
-        plugin = mock(GalleryPlugin.class); panels = mock(Panels.class); exhibitions = mock(Exhibitions.class); store = mock(ExhibitionStore.class);
+        plugin = GalleryTestPlugin.mockFullMode(); panels = mock(Panels.class); exhibitions = mock(Exhibitions.class); store = mock(ExhibitionStore.class);
         player = mock(Player.class); id = UUID.randomUUID();
         when(player.getUniqueId()).thenReturn(UUID.randomUUID()); when(player.isOnline()).thenReturn(true);
-        when(player.hasPermission(anyString())).thenReturn(true); when(plugin.isEnabled()).thenReturn(true);
-        when(plugin.getLogger()).thenReturn(Logger.getAnonymousLogger());
+        when(player.hasPermission(anyString())).thenReturn(true); when(plugin.owner.isEnabled()).thenReturn(true);
+        when(plugin.owner.getLogger()).thenReturn(Logger.getAnonymousLogger());
         Lang lang = mock(Lang.class); when(plugin.lang()).thenReturn(lang);
         when(lang.ref(anyString())).thenAnswer(i -> i.getArgument(0));
         when(lang.plain(eq(player), anyString())).thenAnswer(i -> i.getArgument(1));
         specs = new HashMap<>();
         doAnswer(i -> { specs.put(i.getArgument(0), i.getArgument(1)); return null; }).when(panels).register(anyString(), any());
-        api = mockStatic(Panels.class); api.when(() -> Panels.of(plugin)).thenReturn(panels);
+        api = mockStatic(Panels.class); api.when(() -> Panels.of(plugin.owner)).thenReturn(panels);
         integration = GalleryPanels.register(plugin, TestCore.api(), exhibitions, store);
     }
     @AfterEach void cleanup() { api.close(); }
@@ -39,6 +39,24 @@ class GalleryPanelsTest {
         return new ExhibitionStore.Exhibition(id, owner, "show", "Show", "", published,
                 List.of(new ExhibitionStore.PaintingRef(UUID.randomUUID(), UUID.randomUUID(), 0, 64, 0, "minecraft:kebab")), Set.of());
     }
+    @Test void galleryAndTourPanelControlsDelegateToTheirServices() {
+        var tours = mock(GuidedTours.class);
+        when(plugin.tours()).thenReturn(tours);
+        when(tours.touring(player)).thenReturn(true);
+        assertTrue(integration.exhibitionActions.touring(player));
+        integration.exhibitionActions.stop(player);
+        verify(tours).stop(player);
+        UUID stop = UUID.randomUUID();
+        integration.exhibitionActions.caption(player, id, stop, 1);
+        verify(exhibitions).editCaption(player, id, stop, 1);
+        integration.motifActions.hub(player);
+        verify(plugin).hub(player);
+        integration.motifActions.filter(player, id);
+        verify(plugin).filterMotifs(player, id);
+        integration.exhibitionActions.filter(player);
+        verify(exhibitions).filter(player);
+    }
+
     @Test void givenRegistration_whenInspected_thenThreePanelsHaveFallbacksAndOnlyBrowserHasMenuEntry() {
         assertEquals(Set.of("motifs", "exhibition", "exhibitions"), specs.keySet());
         specs.values().forEach(spec -> { assertNotNull(spec.fallback()); assertTrue(spec.access().test(player)); });
@@ -135,8 +153,22 @@ class GalleryPanelsTest {
     @Test void givenPartialRegistrationFailure_whenRegistering_thenCoreRegistrationsAreReleased() {
         doThrow(new IllegalStateException("panel registration failed")).when(panels).register(eq("exhibition"), any());
         assertThrows(IllegalStateException.class, () -> GalleryPanels.register(plugin, TestCore.api(), exhibitions, store));
-        api.verify(() -> Panels.release(plugin));
+        api.verify(() -> Panels.release(plugin.owner));
     }
+    @Test void selectingSlideshowOnStartsItImmediately() {
+        Painting painting = mock(Painting.class);
+        when(plugin.panelPainting(player, id)).thenReturn(painting);
+        when(plugin.slideshowEnabled()).thenReturn(true);
+        PaintingLock lock = mock(PaintingLock.class);
+        when(plugin.lock()).thenReturn(lock);
+        when(lock.canEdit(player, painting)).thenReturn(true);
+        Slideshow slideshow = mock(Slideshow.class);
+        when(plugin.slideshow()).thenReturn(slideshow);
+        when(slideshow.seconds(painting)).thenReturn(0, 30);
+        assertTrue(integration.motifActions.slideshow(player, id, true).success());
+        verify(slideshow).click(player, painting, false);
+    }
+
     @Test void givenChangedSlideshowLimits_whenAmountArrives_thenCurrentBoundsAndExistingServiceAreUsed() {
         Painting painting = mock(Painting.class); when(plugin.panelPainting(player, id)).thenReturn(painting);
         Slideshow slideshow = mock(Slideshow.class); PaintingLock lock = mock(PaintingLock.class);

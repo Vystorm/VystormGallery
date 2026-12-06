@@ -13,6 +13,7 @@ import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
@@ -61,8 +62,7 @@ final class PaintFeature implements Listener {
     static final String PAINT = "vystormgallery.paint", UNLIMITED = "vystormgallery.paint.unlimited", MODERATE = "vystormgallery.paint.moderate";
     /** Idle painters stop being ticked after this many 50 ms steps. */
     static final int IDLE = 40;
-    /** Undo histories kept per painter (the most recently painted artworks). */
-    static final int HISTORIES = 3;
+
 
     /** A painter's state: brush settings stay while the player is online, the rest only while painting. */
     final class Painter {
@@ -72,10 +72,10 @@ final class PaintFeature implements Listener {
         long lastInputNanos = Long.MIN_VALUE, lastActive, lastSent = Long.MIN_VALUE, statusAt = Long.MIN_VALUE, refusedAt = Long.MIN_VALUE;
         boolean sendPending;
         List<ItemFrame> frames = List.of();
-        long framesAt = Long.MIN_VALUE, reportedAt = Long.MIN_VALUE;
+        long lastMiss = Long.MIN_VALUE, framesAt = Long.MIN_VALUE, reportedAt = Long.MIN_VALUE;
         Artwork current;
         Location strokeLocation;
-        final Deque<Artwork> histories = new ArrayDeque<>();
+
 
         Painter(UUID id) { this.id = id; pen = new EaselPen(brush, 4, holdTicks); }
     }
@@ -91,7 +91,9 @@ final class PaintFeature implements Listener {
     final PaintItems items;
     final PaintMenus menus;
     private final ExecutorService writer;
+    private final org.bukkit.NamespacedKey brushPreferences;
     private final Map<UUID, Painter> painters = new HashMap<>();
+    private final Set<UUID> blockedRecipes = new HashSet<>();
     private final Set<UUID> active = new LinkedHashSet<>();
     private TaskGroup tasks;
     /** Online players by id (a seam for server checks with stand-in players). */
@@ -106,21 +108,22 @@ final class PaintFeature implements Listener {
 
     PaintFeature(GalleryPlugin plugin, API core, Lang lang) {
         this.plugin = plugin; this.core = core; this.lang = lang;
+        brushPreferences = new org.bukkit.NamespacedKey(plugin.owner, "artist-brush");
         writer = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "VystormGallery artwork writer");
             thread.setDaemon(true);
             return thread;
         });
-        store = new ArtworkStore(plugin.getDataFolder().toPath(), plugin.getLogger(), core.data().files(), writer);
+        store = new ArtworkStore(plugin.owner.getDataFolder().toPath(), plugin.owner.getLogger(), core.data().files(), writer);
         maps = new ArtworkMaps(store, this::moderator, this::approval);
-        items = new PaintItems(plugin, core.compat().platform(), lang);
+        items = new PaintItems(plugin.owner, core.compat().platform(), lang);
         menus = new PaintMenus(plugin, core, this);
     }
 
     // ---- switches and settings ----
 
     boolean on() { return GalleryPlugin.enabled(plugin, Feature.PAINTING); }
-    boolean approval() { return GalleryPlugin.enabled(plugin, Feature.PAINT_APPROVAL); }
+    boolean approval() { return plugin.owner.getConfig().getBoolean(Feature.PAINT_APPROVAL.path, false); }
     boolean reports() { return GalleryPlugin.enabled(plugin, Feature.PAINT_REPORTS); }
     boolean protectFrames() { return GalleryPlugin.enabled(plugin, Feature.PAINT_PROTECT); }
     boolean screenEditor() { return GalleryPlugin.enabled(plugin, Feature.PAINT_SCREEN); }
@@ -148,22 +151,35 @@ final class PaintFeature implements Listener {
     void enable(EventStages stages) {
         store.palette(serverPalette());
         store.load();
-        if (store.readOnly()) plugin.getLogger().warning("Painting: artworks.yml could not be read; artworks are read-only until the next start.");
-        tasks = core.tasks().of(plugin, "gallery-paint");
-        plugin.getServer().getPluginManager().registerEvents(this, plugin);
-        plugin.getServer().getPluginManager().registerEvents(menus, plugin);
-        stages.handle(plugin, PlayerInteractEntityEvent.class, EventStage.ACT, true, this::onFrameClick);
-        stages.handle(plugin, PlayerInteractEvent.class, EventStage.ACT, true, this::onInteract);
-        stages.handle(plugin, EntityDamageEvent.class, EventStage.PROTECT, this::protectFrame);
-        stages.handle(plugin, PlayerInteractEntityEvent.class, EventStage.PROTECT, this::protectRotation);
-        stages.handle(plugin, EntityDamageEvent.class, EventStage.ACT, this::onFrameHit);
-        stages.handle(plugin, HangingBreakEvent.class, EventStage.PROTECT, this::protectBreak);
-        stages.handle(plugin, CraftItemEvent.class, EventStage.PROTECT, this::onCraft);
-        stages.handle(plugin, InventoryClickEvent.class, EventStage.PROTECT, this::onCartography);
-        ModernHooks.crafter(plugin, this);
+        if (store.readOnly()) plugin.owner.getLogger().warning("Painting: artworks.yml could not be read; artworks are read-only until repaired and reloaded.");
+        tasks = core.tasks().of(plugin.owner, "gallery-paint");
+        tasks.timer(100L, 100L, () -> {
+            if (elapsed(now(), lastAutosave, autosaveTicks)) { lastAutosave = now(); store.saveAll(); }
+            Set<UUID> saved = new HashSet<>();
+            UUID id;
+            while ((id = store.nextSaved()) != null) saved.add(id);
+            for (UUID work : saved) {
+                Artwork a = store.get(work);
+                if (a == null || a.unsaved || a.persistedRevision != a.revision || store.indexPending()) continue;
+                Player artist = online.apply(a.artist);
+                Painter editing = painters.get(a.artist);
+                if (artist != null && (editing == null || !editing.pen.down())) actionBar(artist, lang.component(artist, "paint.result-saved").append(Component.text(" · " + a.name)));
+            }
+        });
+        plugin.owner.getServer().getPluginManager().registerEvents(this, plugin.owner);
+        plugin.owner.getServer().getPluginManager().registerEvents(menus, plugin.owner);
+        stages.handle(plugin.owner, PlayerInteractEntityEvent.class, EventStage.ACT, true, this::onFrameClick);
+        stages.handle(plugin.owner, PlayerInteractEvent.class, EventStage.ACT, true, this::onInteract);
+        stages.handle(plugin.owner, EntityDamageEvent.class, EventStage.PROTECT, this::protectFrame);
+        stages.handle(plugin.owner, PlayerInteractEntityEvent.class, EventStage.PROTECT, this::protectRotation);
+        stages.handle(plugin.owner, EntityDamageEvent.class, EventStage.ACT, this::onFrameHit);
+        stages.handle(plugin.owner, HangingBreakEvent.class, EventStage.PROTECT, this::protectBreak);
+        stages.handle(plugin.owner, CraftItemEvent.class, EventStage.PROTECT, this::onCraft);
+        stages.handle(plugin.owner, InventoryClickEvent.class, EventStage.PROTECT, this::onCartography);
+        ModernHooks.crafter(plugin.owner, this);
         maps.attachAll();
         int artworks = store.all().size();
-        if (artworks > 0) plugin.getLogger().info("Painting: " + artworks + " artworks, renderers attached to their maps.");
+        if (artworks > 0) plugin.owner.getLogger().info("Painting: " + artworks + " artworks, renderers attached to their maps.");
     }
 
     void disable() {
@@ -171,9 +187,10 @@ final class PaintFeature implements Listener {
         store.saveAll();
         writer.shutdown();
         try {
-            if (!writer.awaitTermination(10, TimeUnit.SECONDS)) plugin.getLogger().warning("Painting: artwork files still being written after 10 s.");
+            if (!writer.awaitTermination(10, TimeUnit.SECONDS)) plugin.owner.getLogger().warning("Painting: artwork files still being written after 10 s.");
         } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         if (tasks != null) tasks.close();
+        painters.forEach((id, state) -> { Player player = online.apply(id); if (player != null) saveBrush(player, state); });
         painters.clear();
         active.clear();
     }
@@ -194,7 +211,13 @@ final class PaintFeature implements Listener {
 
     // ---- painters ----
 
-    Painter painter(Player player) { return painters.computeIfAbsent(player.getUniqueId(), Painter::new); }
+    Painter painter(Player player) {
+        return painters.computeIfAbsent(player.getUniqueId(), id -> {
+            Painter state = new Painter(id);
+            state.brush.restore(player.getPersistentDataContainer().get(brushPreferences, org.bukkit.persistence.PersistentDataType.STRING));
+            return state;
+        });
+    }
 
     private void activate(Painter painter) {
         painter.lastActive = now();
@@ -260,19 +283,22 @@ final class PaintFeature implements Listener {
 
     /** After a recorded change: with approval on, a changed artwork waits for approval again. */
     private void changed(Artwork artwork, Player painterPlayer) {
-        if (approval() && artwork.approved && !moderator(painterPlayer)) {
+        if (artwork.approved && artwork.publishedSnapshot && (!approval() || moderator(painterPlayer))) {
+            artwork.publishedSnapshot = false;
+            artwork.publishedPicture = null;
+            store.flags(artwork);
+        }
+        if (approval() && (artwork.approved || artwork.submitted) && !moderator(painterPlayer)) {
+            artwork.submitted = false;
             artwork.approved = false;
             store.flags(artwork);
             maps.reattach(artwork);
         }
     }
 
-    /** Remembers the artwork's undo history; the oldest of more than {@link #HISTORIES} is let go. */
+    /** The artwork owns its bounded history across artist sessions. */
     private void painting(Painter painter, Artwork artwork) {
         painter.current = artwork;
-        painter.histories.remove(artwork);
-        painter.histories.addFirst(artwork);
-        while (painter.histories.size() > HISTORIES) painter.histories.removeLast().forgetHistory();
     }
 
     // ---- look ray ----
@@ -334,10 +360,13 @@ final class PaintFeature implements Listener {
         if (!player.hasPermission(PAINT)) return "denied";
         if (store.readOnly()) return "paint.result-unavailable";
         if (store.ban(player.getUniqueId()) != null) return "paint.banned";
-        if (artwork == null) return "paint.look-at-artwork";
+        if (artwork == null || store.get(artwork.id) != artwork) return "paint.look-at-artwork";
         if (!artwork.artist.equals(player.getUniqueId())) return "paint.not-yours";
         if (artwork.hidden) return "paint.hidden";
         if (artwork.locked) return "paint.locked";
+        store.pixels(artwork);
+        if (approval() && artwork.approved && !artwork.publishedSnapshot && !store.publishPixels(artwork)) return "paint.result-unavailable";
+        if (artwork.keepFile) return "paint.result-unavailable";
         return null;
     }
 
@@ -347,13 +376,13 @@ final class PaintFeature implements Listener {
         painter.refusedAt = now;
         var ban = store.ban(player.getUniqueId());
         try { actionBar(player, lang.component(player, key, "reason", ban == null || ban.reason().isEmpty() ? "-" : ban.reason())); }
-        catch (RuntimeException failure) { plugin.getLogger().log(Level.FINE, "Refusal not shown", failure); }
+        catch (RuntimeException failure) { plugin.owner.getLogger().log(Level.FINE, "Refusal not shown", failure); }
     }
 
     /** The action bar line; a failure to send it (a stand-in player, an odd platform) never stops painting. */
     private void actionBar(Player player, Component line) {
         try { core.compat().platform().sendActionBar(player, line); }
-        catch (RuntimeException failure) { plugin.getLogger().log(Level.FINE, "Action bar not sent", failure); }
+        catch (RuntimeException failure) { plugin.owner.getLogger().log(Level.FINE, "Action bar not sent", failure); }
     }
 
     // ---- inputs ----
@@ -364,12 +393,19 @@ final class PaintFeature implements Listener {
         long nanos = System.nanoTime();
         if (player.isSneaking()) {
             if (event != null) event.setCancelled(true);
-            if (elapsed(nanos, painter.lastInputNanos, 150_000_000L)) { painter.lastInputNanos = nanos; painter.pen.end(); menus.openTools(player); }
+            if (elapsed(nanos, painter.lastInputNanos, 150_000_000L)) {
+                painter.lastInputNanos = nanos;
+                painter.pen.end();
+                Hit hit = look(player, painter, null);
+                menus.openTools(player, hit == null ? painter.current : hit.artwork());
+            }
             return true;
         }
         Hit hit = look(player, painter, null);
         if (hit == null) {
-            if (!painter.pen.down()) status(player, painter, true);
+            long tick = now();
+            if (!painter.pen.down() && elapsed(tick, painter.lastMiss, 200)) status(player, painter, true);
+            painter.lastMiss = tick;
             return false;
         }
         Location at = hit.frame().getLocation();
@@ -381,7 +417,9 @@ final class PaintFeature implements Listener {
         if (refused != null) { refuse(player, painter, refused); return true; }
         store.pixels(hit.artwork());
         boolean starting = !painter.pen.down();
+        boolean picking = painter.brush.tool() == PaintTool.PICKER;
         painter.pen.press(now(), hit.artwork(), hit.point());
+        if (picking) items.gesture(player, player.getInventory().getItemInMainHand(), painter.brush.tool());
         painting(painter, hit.artwork());
         activate(painter);
         if (starting) status(player, painter, false);
@@ -407,15 +445,27 @@ final class PaintFeature implements Listener {
         painter.pen.click(hit.artwork(), hit.point());
         painting(painter, hit.artwork());
         activate(painter);
-        if (before == PaintTool.PICKER) status(player, painter, false);
+        if (before.shape()) actionBar(player, lang.component(player, before.key() + "-desc"));
+        if (before == PaintTool.PICKER) {
+            items.gesture(player, player.getInventory().getItemInMainHand(), painter.brush.tool());
+            status(player, painter, false);
+        }
         flush(player, painter, false);
         return true;
     }
 
-    /** Stage ACT, cancelled clicks too: the artist's brush on an artwork frame paints instead of turning the frame. */
+    /** A placement needs a live click. Brush clicks also handle events cancelled to protect an artwork from rotation. */
     void onFrameClick(PlayerInteractEntityEvent event) {
         if (event instanceof ProtectionProbe || !(event.getRightClicked() instanceof ItemFrame frame) || !on()) return;
         Player player = event.getPlayer();
+        if (!event.isCancelled() && GalleryPlugin.enabled(plugin, Feature.PAINT_FRAME_MAP)) {
+            EquipmentSlot hand = event.getHand();
+            ItemStack held = player.getInventory().getItem(hand);
+            if (held != null && held.getType() == Material.MAP && frame.getItem().getType() == Material.AIR) {
+                placeCanvas(event, frame, held);
+                return;
+            }
+        }
         if (!items.isBrush(player.getInventory().getItemInMainHand())) return;
         Artwork artwork = artwork(frame);
         if (artwork == null) return;
@@ -426,6 +476,27 @@ final class PaintFeature implements Listener {
         }
         if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())) { painter(player).pen.end(); return; }
         if (!rightClick(player, event)) event.setCancelled(true);
+    }
+
+    private void placeCanvas(PlayerInteractEntityEvent event, ItemFrame frame, ItemStack held) {
+        Player player = event.getPlayer();
+        if (frame.isFixed() || player.getGameMode() == GameMode.SPECTATOR) return;
+        event.setCancelled(true);
+        EquipmentSlot hand = event.getHand();
+        if (!mayCreate(player) || !plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())
+                || !plugin.mayInteract(player, frame, hand)) return;
+        CreatedCanvas canvas = createCanvas(player, null);
+        if (canvas == null) return;
+        frame.setItem(canvas.item());
+        if (player.getGameMode() != GameMode.CREATIVE) {
+            if (held.getAmount() == 1) player.getInventory().setItem(hand, null);
+            else {
+                held.setAmount(held.getAmount() - 1);
+                player.getInventory().setItem(hand, held);
+            }
+        }
+        lang.send(player, "paint.created", "name", canvas.artwork().name);
+        lang.send(player, "paint.framed-hint");
     }
 
     /** Stage ACT, cancelled events too (air clicks arrive cancelled): brush clicks that aim at the player's artwork. */
@@ -478,14 +549,20 @@ final class PaintFeature implements Listener {
             Painter painter = painter(player);
             painter.pen.end();
             painter.brush.tool(painter.brush.tool().step(direction));
+            items.gesture(player, before, painter.brush.tool());
             status(player, painter, false);
             return;
         }
         if (items.isBrush(player.getInventory().getItem(event.getNewSlot()))) {
             Painter painter = painter(player);
+            items.gesture(player, player.getInventory().getItem(event.getNewSlot()), painter.brush.tool());
             painter.statusAt = Long.MIN_VALUE;
             status(player, painter, true);
         }
+    }
+
+    private void saveBrush(Player player, Painter painter) {
+        player.getPersistentDataContainer().set(brushPreferences, org.bukkit.persistence.PersistentDataType.STRING, painter.brush.encode());
     }
 
     @EventHandler
@@ -494,9 +571,11 @@ final class PaintFeature implements Listener {
         if (screen != null) screen.forget(id);
         Painter painter = painters.remove(id);
         active.remove(id);
+        blockedRecipes.remove(id);
         if (painter != null) {
+            saveBrush(event.getPlayer(), painter);
             painter.pen.end();
-            for (Artwork artwork : painter.histories) artwork.forgetHistory();
+
         }
         for (Artwork artwork : store.byArtist(id)) store.savePixels(artwork);
         maps.forget(id);
@@ -510,10 +589,10 @@ final class PaintFeature implements Listener {
     /** One action-bar line: tool, colour (as an exact swatch), mirror and the controls. */
     void status(Player player, Painter painter, boolean hint) {
         long now = now();
-        if (!elapsed(now, painter.statusAt, 4) && !hint) return;
+        if (!elapsed(now, painter.statusAt, hint ? 200 : 4)) return;
         painter.statusAt = now;
         try { showStatus(player, painter, hint); }
-        catch (RuntimeException failure) { plugin.getLogger().log(Level.FINE, "Status line not shown", failure); }
+        catch (RuntimeException failure) { plugin.owner.getLogger().log(Level.FINE, "Status line not shown", failure); }
     }
 
     private void showStatus(Player player, Painter painter, boolean hint) {
@@ -559,7 +638,7 @@ final class PaintFeature implements Listener {
         if (artwork == null) return;
         if (event.getCause() == HangingBreakEvent.RemoveCause.EXPLOSION) { event.setCancelled(true); return; }
         if (!(event instanceof HangingBreakByEntityEvent byEntity) || byEntity.getRemover() == null) {
-            frame.setItem(null); // the wall is gone: the frame drops, the map stays with the artist (My artworks gives another)
+            // Let the server drop the original frame contents when its support is removed.
             return;
         }
         if (mayRemove(byEntity.getRemover(), artwork)) return;
@@ -590,10 +669,13 @@ final class PaintFeature implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onPrepareCraft(PrepareItemCraftEvent event) {
-        if (!on() || event.getInventory().getResult() == null) return;
+        if (!on()) return;
         Player crafter = null; // not event.getView(): InventoryView changed from class to interface after 1.20.6
         for (org.bukkit.entity.HumanEntity viewer : event.getInventory().getViewers()) if (viewer instanceof Player p) { crafter = p; break; }
-        if (!mayCraft(event.getInventory().getMatrix(), crafter)) event.getInventory().setResult(null);
+        if (event.getInventory().getResult() != null && !mayCraft(event.getInventory().getMatrix(), crafter)) {
+            event.getInventory().setResult(null);
+            if (crafter != null && blockedRecipes.add(crafter.getUniqueId())) actionBar(crafter, lang.component(crafter, "paint.copy-refused"));
+        } else if (crafter != null) blockedRecipes.remove(crafter.getUniqueId());
     }
 
     /** Stage PROTECT: the same rule when the result is taken (another plugin may have put a result back). */
@@ -638,6 +720,7 @@ final class PaintFeature implements Listener {
 
     /** Sends the outcome of a store call. */
     void result(CommandSender sender, ArtworkStore.Result result) {
+        if (result == ArtworkStore.Result.REVIEW_HOLD) return;
         lang.send(sender, "paint.result-" + result.name().toLowerCase(Locale.ROOT).replace('_', '-'),
                 "max", store.perPlayer(), "total", store.total());
     }
@@ -658,25 +741,40 @@ final class PaintFeature implements Listener {
 
     /** "New artwork": a blank canvas map (and a brush if the player has none). */
     void create(Player player, String requestedName) {
-        if (!on()) { lang.send(player, "feature-off"); return; }
-        if (!player.hasPermission(PAINT)) { lang.send(player, "denied"); return; }
-        var ban = store.ban(player.getUniqueId());
-        if (ban != null) { lang.send(player, "paint.banned", "reason", ban.reason().isEmpty() ? "-" : ban.reason()); return; }
+        if (!mayCreate(player)) return;
         boolean brush = !hasBrush(player);
         if (!roomFor(player, brush ? 2 : 1)) return;
+        CreatedCanvas canvas = createCanvas(player, requestedName);
+        if (canvas == null) return;
+        Artwork artwork = canvas.artwork();
+        player.getInventory().addItem(canvas.item());
+        if (brush) player.getInventory().addItem(items.brush(player));
+        lang.send(player, "paint.created", "name", artwork.name);
+        lang.send(player, approval() && !artwork.approved ? "paint.created-pending" : "paint.created-hint");
+    }
+
+    private boolean mayCreate(Player player) {
+        if (!on()) { lang.send(player, "feature-off"); return false; }
+        if (!player.hasPermission(PAINT)) { lang.send(player, "denied"); return false; }
+        var ban = store.ban(player.getUniqueId());
+        if (ban == null) return true;
+        lang.send(player, "paint.banned", "reason", ban.reason().isEmpty() ? "-" : ban.reason());
+        return false;
+    }
+
+    private record CreatedCanvas(Artwork artwork, ItemStack item) {}
+
+    private CreatedCanvas createCanvas(Player player, String requestedName) {
         String name = requestedName == null || requestedName.isBlank()
                 ? lang.plain(player, "paint.default-name", "number", store.byArtist(player.getUniqueId()).size() + 1) : requestedName;
         ArtworkStore.Outcome outcome = store.create(player.getUniqueId(), player.getName(), name, player.hasPermission(UNLIMITED), System.currentTimeMillis());
-        if (outcome.result() != ArtworkStore.Result.SAVED) { result(player, outcome.result()); return; }
+        if (outcome.result() != ArtworkStore.Result.SAVED) { result(player, outcome.result()); return null; }
         Artwork artwork = outcome.artwork();
         artwork.approved = !approval() || moderator(player);
         if (!artwork.approved) store.flags(artwork);
         MapView view = maps.create(player.getWorld(), artwork);
-        if (view == null) { store.delete(artwork); result(player, ArtworkStore.Result.UNAVAILABLE); return; }
-        player.getInventory().addItem(items.canvas(player, artwork, view));
-        if (brush) player.getInventory().addItem(items.brush(player));
-        lang.send(player, "paint.created", "name", artwork.name);
-        lang.send(player, approval() && !artwork.approved ? "paint.created-pending" : "paint.created-hint");
+        if (view == null) { store.delete(artwork); result(player, ArtworkStore.Result.UNAVAILABLE); return null; }
+        return new CreatedCanvas(artwork, items.canvas(player, artwork, view));
     }
 
     void giveBrush(Player player) {
@@ -717,7 +815,12 @@ final class PaintFeature implements Listener {
     ArtworkStore.Result deleteOwn(Player player, Artwork artwork) {
         if (artwork == null) return ArtworkStore.Result.MISSING;
         // locked, hidden, banned or reported: staff decide; the reports stay as evidence
-        if (refusal(player, artwork) != null || !artwork.reports.isEmpty()) return ArtworkStore.Result.BANNED;
+        if (artwork.artist.equals(player.getUniqueId()) && !artwork.reports.isEmpty()) {
+            String works = String.join(", ", store.byArtist(artwork.artist).stream().filter(a -> a.reports.isEmpty() && !a.locked && !a.hidden).map(a -> a.name).toList());
+            lang.send(player, "paint.review-hold", "name", artwork.name, "works", works.isEmpty() ? "—" : works);
+            return ArtworkStore.Result.REVIEW_HOLD;
+        }
+        if (refusal(player, artwork) != null) return ArtworkStore.Result.BANNED;
         int map = artwork.mapId;
         endStrokesOn(artwork);
         ArtworkStore.Result result = store.delete(artwork);
@@ -736,14 +839,14 @@ final class PaintFeature implements Listener {
         for (Painter painter : painters.values()) {
             if (painter.pen.target() == artwork) painter.pen.end();
             if (painter.current == artwork) painter.current = null;
-            painter.histories.remove(artwork);
+
         }
     }
 
-    /** Undo (or redo) on an artwork of the player: the looked-at one or the last painted. */
+    /** Applies undo or redo to the selected artwork after rechecking access. */
     void undo(Player player, Artwork artwork, boolean undo) {
         Painter painter = painter(player);
-        Artwork target = artwork != null ? artwork : painter.current;
+        Artwork target = artwork;
         String refused = refusal(player, target);
         if (refused != null) { lang.send(player, refused, "reason", "-"); return; }
         if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) return;
@@ -764,14 +867,14 @@ final class PaintFeature implements Listener {
                 "steps", undo ? target.history().undoSteps() : target.history().redoSteps()));
     }
 
-    /** Clears the artwork the player painted last (one undoable step). */
-    void clear(Player player) {
+    /** Clears the artwork selected in Tools as one undoable step. */
+    void clear(Player player, Artwork target) {
         Painter painter = painter(player);
-        Artwork target = painter.current;
         String refused = refusal(player, target);
         if (refused != null) { lang.send(player, refused, "reason", "-"); return; }
         if (!plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, player.getLocation())) return;
         endPens(target);
+        painting(painter, target);
         PaintCanvas canvas = store.pixels(target);
         canvas.begin();
         canvas.clear();
@@ -782,34 +885,69 @@ final class PaintFeature implements Listener {
         lang.send(player, "paint.cleared", "name", target.name);
     }
 
-    void tool(Player player, PaintTool tool) { Painter painter = painter(player); painter.pen.end(); painter.brush.tool(tool); status(player, painter, false); }
+    void tool(Player player, PaintTool tool) { Painter painter = painter(player); painter.pen.end(); painter.brush.tool(tool); items.gesture(player, player.getInventory().getItemInMainHand(), tool); status(player, painter, false); }
     void colour(Player player, byte colour) { Painter painter = painter(player); painter.brush.colour(colour); status(player, painter, false); }
     void mirror(Player player, boolean on) { Painter painter = painter(player); painter.pen.end(); painter.brush.mirror(on); status(player, painter, false); }
+
+    ArtworkStore.Result submit(Player player, Artwork artwork) {
+        if (artwork == null || refusal(player, artwork) != null || !approval()) return ArtworkStore.Result.UNAVAILABLE;
+        endPens(artwork);
+        if (!store.persistCurrent(artwork)) return ArtworkStore.Result.UNAVAILABLE;
+        artwork.submitted = true;
+        return store.flags(artwork);
+    }
 
     // ---- reports and moderation ----
 
     /** {@code /vgallery report [reason]} on the looked-at artwork. */
+    Artwork reportable(Player p) {
+        if (!on() || !reports() || !p.hasPermission(PAINT) || store.readOnly()) return null;
+        Artwork target = targetArtwork(p);
+        if (target == null || target.artist.equals(p.getUniqueId()) || target.reports.containsKey(p.getUniqueId())) return null;
+        var shown = maps.shown(target.id, p);
+        return shown == ArtworkMaps.Shown.PICTURE || shown == ArtworkMaps.Shown.PUBLISHED ? target : null;
+    }
+    private Artwork targetArtwork(Player p) {
+        return core.compat().gameplay().getTargetEntity(p, 6) instanceof ItemFrame frame ? artwork(frame) : null;
+    }
+    void askReport(Player p, Artwork target) {
+        core.dialogs().prompt(plugin.owner, p, lang.plain(p, "qol.report", "name", target.name, "artist", target.artistName),
+                lang.ref("qol.reason"), "", reason -> {
+                    if (reportable(p) == target) report(p, reason); else lang.send(p, "paint.look-at-artwork");
+                }, () -> plugin.hub(p), who -> who.isOnline() && who.hasPermission(PAINT) && on() && reports());
+    }
     void report(Player player, String reason) {
         if (!reports()) { lang.send(player, "feature-off"); return; }
         if (!player.hasPermission(PAINT)) { lang.send(player, "denied"); return; }
         Painter reporter = painter(player);
         long now = now();
-        if (!elapsed(now, reporter.reportedAt, 200)) { lang.send(player, "paint.report-wait"); return; }
-        reporter.reportedAt = now;
-        Artwork artwork = core.compat().gameplay().getTargetEntity(player, 6) instanceof ItemFrame frame ? artwork(frame) : null;
-        if (artwork == null) { lang.send(player, "paint.look-at-artwork"); return; }
+        if (!elapsed(now, reporter.reportedAt, 200)) { lang.send(player, "paint.report-wait", "seconds", (219 - (now - reporter.reportedAt)) / 20); return; }
+        Artwork artwork = targetArtwork(player);
+        if (artwork == null || maps.shown(artwork.id, player) == ArtworkMaps.Shown.HIDDEN || maps.shown(artwork.id, player) == ArtworkMaps.Shown.PENDING) { lang.send(player, "paint.look-at-artwork"); return; }
         report(player, artwork, reason);
     }
 
     void report(Player player, Artwork artwork, String reason) {
-        ArtworkStore.Result result = store.report(artwork, player.getUniqueId(), player.getName(), reason, System.currentTimeMillis());
+        ArtworkStore.Result result = store.report(artwork, player.getUniqueId(), player.getName(), reason, System.currentTimeMillis(), maps.shown(artwork.id, player) == ArtworkMaps.Shown.PUBLISHED);
+        if (result == ArtworkStore.Result.PENDING) {
+            store.pendingActions.add("REPORT " + artwork.id + " · " + player.getName());
+            painter(player).reportedAt = now();
+        }
         if (result != ArtworkStore.Result.SAVED) { lang.send(player, result == ArtworkStore.Result.DUPLICATE ? "paint.report-duplicate" : "paint.result-" + result.name().toLowerCase(Locale.ROOT).replace('_', '-'), "max", store.perPlayer(), "total", store.total()); return; }
+        painter(player).reportedAt = now();
         lang.send(player, "paint.reported", "name", artwork.name);
-        plugin.getLogger().info("Artwork report: " + player.getName() + " reported " + artwork.shortId() + " \"" + artwork.name + "\" by "
+        if (artwork.reports.size() > 1) return;
+        plugin.owner.getLogger().info("Artwork report: " + player.getName() + " reported " + artwork.shortId() + " \"" + artwork.name + "\" by "
                 + artwork.artistName + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()) + " (" + artwork.reports.size() + " reports)");
         for (Player online : Bukkit.getOnlinePlayers())
             if (moderator(online)) lang.send(online, "paint.report-notice", "name", artwork.name, "artist", artwork.artistName,
                     "reporter", player.getName(), "count", artwork.reports.size(), "id", artwork.shortId());
+    }
+
+    void confirmDeletion(Player p, Artwork artwork) {
+        core.dialogs().confirm(plugin.owner, p, lang.ref("paint.menu-delete"), lang.plain(p, "qol.delete", "name", artwork.name, "artist", artwork.artistName, "id", artwork.id),
+                () -> { if (on() && moderator(p) && store.get(artwork.id) == artwork) PaintCommands.apply(this, p, artwork, Moderation.DELETE); },
+                () -> {}, who -> who.isOnline() && on() && moderator(who) && who.hasPermission("vystormgallery.use"));
     }
 
     enum Moderation { HIDE, SHOW, LOCK, UNLOCK, APPROVE, DISMISS, DELETE }
@@ -817,16 +955,25 @@ final class PaintFeature implements Listener {
     /** A staff action on an artwork; one audit line in the console for each. */
     ArtworkStore.Result moderate(CommandSender actor, Artwork artwork, Moderation action) {
         if (!moderator(actor)) return ArtworkStore.Result.BANNED;
-        if (artwork == null) return ArtworkStore.Result.MISSING;
+        if (store.readOnly()) return ArtworkStore.Result.UNAVAILABLE;
+        if (artwork == null || store.get(artwork.id) != artwork) return ArtworkStore.Result.MISSING;
         int map = artwork.mapId;
         ArtworkStore.Result result;
         switch (action) {
             case HIDE, SHOW -> { artwork.hidden = action == Moderation.HIDE; if (artwork.hidden) endStrokesOn(artwork); result = store.flags(artwork); maps.reattach(artwork); }
             case LOCK, UNLOCK -> { artwork.locked = action == Moderation.LOCK; if (artwork.locked) endStrokesOn(artwork); result = store.flags(artwork); }
-            case APPROVE -> { artwork.approved = true; result = store.flags(artwork); maps.reattach(artwork); }
+            case APPROVE -> {
+                if (!artwork.submitted) return ArtworkStore.Result.INVALID;
+                endPens(artwork);
+                if (!store.persistCurrent(artwork) || !store.publishPixels(artwork)) return ArtworkStore.Result.UNAVAILABLE;
+                artwork.approved = true;
+                result = store.flags(artwork);
+                maps.reattach(artwork);
+            }
             case DISMISS -> result = store.clearReports(artwork);
             default -> { endStrokesOn(artwork); result = store.delete(artwork); if (result == ArtworkStore.Result.SAVED) maps.deleted(map); }
         }
+        if (result == ArtworkStore.Result.PENDING) store.pendingActions.add(action + " " + artwork.id);
         if (result == ArtworkStore.Result.SAVED) audit(actor, action.name().toLowerCase(Locale.ROOT), artwork, null);
         return result;
     }
@@ -834,11 +981,12 @@ final class PaintFeature implements Listener {
     ArtworkStore.Result ban(CommandSender actor, UUID player, String name, String reason) {
         if (!moderator(actor)) return ArtworkStore.Result.BANNED;
         ArtworkStore.Result result = store.ban(player, name, reason, actor.getName(), System.currentTimeMillis());
-        if (result == ArtworkStore.Result.SAVED) {
+        if (result == ArtworkStore.Result.PENDING) store.pendingActions.add("BAN " + player);
+        if (result == ArtworkStore.Result.SAVED || result == ArtworkStore.Result.PENDING) {
             Painter painter = painters.get(player);
             if (painter != null) painter.pen.end();
             if (screen != null) screen.forget(player);
-            plugin.getLogger().info("Artwork moderation: " + actor.getName() + " banned " + name + " from painting" + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()));
+            plugin.owner.getLogger().info("Artwork moderation: " + actor.getName() + " banned " + name + " from painting" + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()));
             Player online = Bukkit.getPlayer(player);
             if (online != null) lang.send(online, "paint.banned", "reason", reason == null || reason.isBlank() ? "-" : reason.strip());
         }
@@ -848,26 +996,33 @@ final class PaintFeature implements Listener {
     ArtworkStore.Result unban(CommandSender actor, UUID player, String name) {
         if (!moderator(actor)) return ArtworkStore.Result.BANNED;
         ArtworkStore.Result result = store.unban(player);
-        if (result == ArtworkStore.Result.SAVED) plugin.getLogger().info("Artwork moderation: " + actor.getName() + " lifted the painting ban of " + name);
+        if (result == ArtworkStore.Result.PENDING) store.pendingActions.add("UNBAN " + player);
+        if (result == ArtworkStore.Result.SAVED) plugin.owner.getLogger().info("Artwork moderation: " + actor.getName() + " lifted the painting ban of " + name);
         return result;
     }
 
     private void audit(CommandSender actor, String action, Artwork artwork, String detail) {
-        plugin.getLogger().info("Artwork moderation: " + actor.getName() + " " + action + " " + artwork.shortId() + " \"" + artwork.name
+        plugin.owner.getLogger().info("Artwork moderation: " + actor.getName() + " " + action + " " + artwork.id + " \"" + artwork.name
                 + "\" by " + artwork.artistName + (detail == null ? "" : " (" + detail + ")"));
     }
 
     /** Gives a moderator the preview map showing the chosen artwork (also hidden or pending ones), only to them. */
-    void preview(Player moderatorPlayer, Artwork artwork) {
+    void preview(Player moderatorPlayer, Artwork artwork) { preview(moderatorPlayer, artwork, null); }
+
+    void preview(Player moderatorPlayer, Artwork artwork, UUID reporter) {
         if (!moderator(moderatorPlayer) || artwork == null) return;
         store.pixels(artwork);
         MapView view = maps.previewView(moderatorPlayer.getWorld());
-        maps.preview(moderatorPlayer, artwork);
+        maps.preview(moderatorPlayer, artwork, reporter);
         boolean has = false;
         for (ItemStack item : moderatorPlayer.getInventory().getContents()) if (PaintItems.mapId(item) == view.getId()) has = true;
-        if (!has) { if (!roomFor(moderatorPlayer, 1)) return; moderatorPlayer.getInventory().addItem(items.preview(moderatorPlayer, view)); }
+        if (!has) {
+            if (!roomFor(moderatorPlayer, 1)) { menus.reviewDetail(moderatorPlayer, artwork.id, false); return; }
+            moderatorPlayer.getInventory().addItem(items.preview(moderatorPlayer, view));
+        }
         moderatorPlayer.sendMap(view);
         lang.send(moderatorPlayer, "paint.preview-shown", "name", artwork.name, "artist", artwork.artistName);
+        core.compat().platform().sendMessage(moderatorPlayer, Component.text("/vgallery artworks review " + artwork.id).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/vgallery artworks review " + artwork.id)));
     }
 
     /** A player for a ban: an online name, a known artist name or a UUID; never a lookup over the network. */
@@ -884,7 +1039,7 @@ final class PaintFeature implements Listener {
     boolean openScreen(Player player, Artwork artwork) {
         if (screen == null || !screenEditor()) return false;
         try { return screen.open(player, artwork); }
-        catch (RuntimeException | LinkageError failure) { plugin.getLogger().log(Level.FINE, "Screen editor unavailable", failure); return false; }
+        catch (RuntimeException | LinkageError failure) { plugin.owner.getLogger().log(Level.FINE, "Screen editor unavailable", failure); return false; }
     }
 
     Painter existing(UUID id) { return painters.get(id); }

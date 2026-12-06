@@ -17,7 +17,7 @@ final class SlideshowPlaylist {
 
     SlideshowPlaylist(GalleryPlugin plugin) {
         this.plugin = plugin;
-        key = new NamespacedKey(plugin, "slideshow-playlist");
+        key = new NamespacedKey(plugin.owner, "slideshow-playlist");
     }
 
     List<String> read(Painting painting) {
@@ -32,7 +32,23 @@ final class SlideshowPlaylist {
 
     /** {@code /vgallery playlist <action>}: acts on the painting's current motif and answers in chat. */
     void command(Player player, Painting painting, String action) {
-        Outcome outcome = change(player, painting, action, null);
+        command(player, painting, action, null);
+    }
+
+    void command(Player player, Painting painting, String action, String argument) {
+        if ("add".equals(action) && argument != null) {
+            for (String entry : argument.strip().split("[,\\s]+")) {
+                String key = Cycle.key(entry);
+                NamespacedKey id = key == null ? null : NamespacedKey.fromString(key);
+                var art = id == null ? null : GalleryPlugin.arts().get(id);
+                if (art == null || !plugin.offered(painting, art)) { plugin.lang().send(player, "unknown-motif", "name", entry); continue; }
+                Outcome added = change(player, painting, action, key);
+                if (added.key() != null) plugin.lang().send(player, added.key(), added.placeholders());
+                if ("playlist-full".equals(added.key())) break;
+            }
+            return;
+        }
+        Outcome outcome = change(player, painting, action, argument);
         if (outcome.key() != null) plugin.lang().send(player, outcome.key(), outcome.placeholders());
     }
 
@@ -49,7 +65,19 @@ final class SlideshowPlaylist {
         List<String> motifs = read(painting);
         if (action.equals("list")) {
             if (motifs.isEmpty()) return new Outcome(false, "playlist-empty");
-            return new Outcome(false, "playlist-list", "count", Integer.toString(motifs.size()), "motifs", String.join(", ", motifs));
+            int pages = (motifs.size() + 8) / 9;
+            int page;
+            try { page = motif == null ? 1 : Math.clamp(Integer.parseInt(motif), 1, pages); }
+            catch (NumberFormatException invalid) { return new Outcome(false, "paint.result-invalid"); }
+            var lines = net.kyori.adventure.text.Component.text();
+            for (int i = (page - 1) * 9; i < Math.min(page * 9, motifs.size()); i++) {
+                String key = motifs.get(i);
+                var art = GalleryPlugin.arts().get(NamespacedKey.fromString(key));
+                lines.append(net.kyori.adventure.text.Component.text("\n" + (i + 1) + ". ")).append(art == null
+                        ? net.kyori.adventure.text.Component.text(Cycle.pretty(key)) : GalleryPlugin.title(art));
+            }
+            if (page < pages) lines.append(net.kyori.adventure.text.Component.text("\n/vgallery playlist list " + (page + 1)));
+            return new Outcome(false, "playlist-list", "count", Integer.toString(motifs.size()), "motifs", lines.build());
         }
         String message;
         Object[] placeholders = {};
@@ -60,9 +88,9 @@ final class SlideshowPlaylist {
             String target = entry ? motif : current;
             if (entry) placeholders = new Object[] {"art", Cycle.pretty(target)};
             if (action.equals("add")) {
-                if (motifs.contains(current)) return new Outcome(false, "playlist-duplicate");
+                if (motifs.contains(target)) return new Outcome(false, "playlist-duplicate");
                 if (motifs.size() >= MAX) return new Outcome(false, "playlist-full", "max", Integer.toString(MAX));
-                motifs.add(current);
+                motifs.add(target);
                 message = "playlist-added";
                 placeholders = new Object[] {};
             } else if (action.equals("first") || action.equals("last")) {

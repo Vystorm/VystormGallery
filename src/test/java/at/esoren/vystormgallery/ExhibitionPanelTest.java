@@ -25,7 +25,7 @@ class ExhibitionPanelTest {
     }
     @Test void givenBrowser_whenRendered_thenSelectionDetailsAndCreateFormAreShown() throws Exception {
         var doc = browser(List.of(entry(1), entry(2)), 0);
-        assertTrue(PanelTesting.ids(doc).containsAll(List.of("exhibitions", "exhibition-stats", "open", "create", "name")));
+        assertTrue(PanelTesting.ids(doc).containsAll(List.of("exhibitions", "exhibition-stats", "open", "create", "name", "filter")));
         assertTrue(doc.toString().contains("Gallery 1") && doc.toString().contains("2 paintings") && doc.toString().contains("Published"));
     }
     @Test void givenManyExhibitions_whenLastPageRequested_thenOnlyNineEntriesPerPageAndBoundedNavigation() throws Exception {
@@ -44,7 +44,7 @@ class ExhibitionPanelTest {
     }
     @Test void givenOwner_whenRendered_thenManagementAndDestructiveConfirmationsArePresent() throws Exception {
         var doc = detail(true, true, "en");
-        assertTrue(PanelTesting.ids(doc).containsAll(List.of("add", "edit-title", "edit-description", "published", "delete", "remove", "tour", "back")));
+        assertTrue(PanelTesting.ids(doc).containsAll(List.of("add", "edit-title", "edit-description", "published", "delete", "remove", "tour", "back", "edit-caption")));
         assertNotNull(PanelTesting.find(doc, "delete").get("confirm"));
         assertNotNull(PanelTesting.find(doc, "remove").get("confirm"));
         assertNull(PanelTesting.find(doc, "vote"));
@@ -52,7 +52,7 @@ class ExhibitionPanelTest {
     }
     @Test void givenVisitorWithoutTour_whenRendered_thenOnlyVisitorControlsExist() throws Exception {
         var doc = detail(false, false, "en");
-        for (String id : List.of("add", "delete", "remove", "published", "edit-title", "edit-description", "tour")) assertNull(PanelTesting.find(doc, id), id);
+        for (String id : List.of("add", "delete", "remove", "published", "edit-title", "edit-description", "tour", "edit-caption")) assertNull(PanelTesting.find(doc, id), id);
         assertTrue(PanelTesting.find(doc, "vote").get("value").getAsBoolean());
     }
     @Test void givenAllLanguages_whenRendered_thenManagementLabelsAreLocalizedAndSchemaIsValid() throws Exception {

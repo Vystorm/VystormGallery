@@ -23,15 +23,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class GalleryFlagsTest {
-    final GalleryPlugin plugin = mock(GalleryPlugin.class);
+    final GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
     final Player player = mock(Player.class);
     final Painting painting = mock(Painting.class);
     final Location at = new Location(null, 4, 64, 9);
 
     @BeforeEach void denyFlags() {
         plugin.flags = mock(GalleryFlags.class);
-        when(plugin.getName()).thenReturn("VystormGallery");
-        when(plugin.namespace()).thenReturn("vystormgallery");
+        when(plugin.owner.getName()).thenReturn("VystormGallery");
+        when(plugin.owner.namespace()).thenReturn("vystormgallery");
         when(painting.getLocation()).thenReturn(at);
     }
 
@@ -82,7 +82,7 @@ class GalleryFlagsTest {
         due.put(id, 0L);
         GallerySafetyTest.field(slides, "due", due);
         var server = mock(Server.class);
-        when(plugin.getServer()).thenReturn(server);
+        when(plugin.owner.getServer()).thenReturn(server);
         when(server.getEntity(id)).thenReturn(painting);
         when(painting.isValid()).thenReturn(true);
         doReturn(5).when(slides).seconds(painting);
@@ -112,7 +112,7 @@ class GalleryFlagsTest {
 
     @Test void deniedTourDoesNotStartOrCloseTheMenu(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
         var tours = new GuidedTours(plugin, null, mock(ExhibitionStore.class), dir.resolve("tours.yml"));
-        when(plugin.getConfig()).thenReturn(new YamlConfiguration());
+        when(plugin.owner.getConfig()).thenReturn(new YamlConfiguration());
         when(player.getLocation()).thenReturn(at);
         tours.start(player, UUID.randomUUID());
         verify(plugin.flags).allowedOrTell(GUIDED_TOURS, player, at);

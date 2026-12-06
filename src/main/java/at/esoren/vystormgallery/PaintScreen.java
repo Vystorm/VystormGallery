@@ -77,7 +77,7 @@ final class PaintScreen {
         ScreenLayout layout = layout(player);
         ScreenWidget map = layout.widgets().stream().filter(w -> w.id().equals("canvas")).findFirst().orElseThrow();
         Editor editor = new Editor(player.getUniqueId(), artwork.id, painter.brush, layout, map);
-        Screens screens = core.gui().screens().of(plugin);
+        Screens screens = core.gui().screens().of(plugin.owner);
         ScreenOpenResult result = screens.open(player, ScreenSpec.builder(SCREEN_ID, layout).mode(ScreenSpec.Mode.PINNED).backdrop(ScreenSpec.Backdrop.DIM)
                 .onInput((session, input) -> input(editor, session, input))
                 .fallback(p -> lang.send(p, "paint.screen-unavailable")).build());
@@ -87,7 +87,7 @@ final class PaintScreen {
         if (editor.session == null) return false;
         editors.put(player.getUniqueId(), editor);
         send(editor, true);
-        if (ticker == null) ticker = core.tasks().of(plugin, "gallery-paint-screen").timer(1L, 1L, this::tick);
+        if (ticker == null) ticker = core.tasks().of(plugin.owner, "gallery-paint-screen").timer(1L, 1L, this::tick);
         return true;
     }
 

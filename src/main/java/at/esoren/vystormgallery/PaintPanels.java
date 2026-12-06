@@ -25,7 +25,7 @@ final class PaintPanels {
 
     private PaintPanels(GalleryPlugin plugin, API core, PaintFeature paint) {
         this.plugin = plugin; this.core = core; this.paint = paint;
-        panels = core.gui().panels().of(plugin);
+        panels = core.gui().panels().of(plugin.owner);
     }
 
     static PaintPanels register(GalleryPlugin plugin, API core, PaintFeature paint) {
@@ -47,7 +47,7 @@ final class PaintPanels {
                 .fallback(p -> paint.menus.review(p, 0)).build());
     }
 
-    private boolean allowed(Player p) { return plugin.isEnabled() && paint.on() && p.isOnline() && p.hasPermission(PaintFeature.PAINT); }
+    private boolean allowed(Player p) { return plugin.owner.isEnabled() && paint.on() && p.isOnline() && p.hasPermission(PaintFeature.PAINT); }
 
     boolean openMine(Player p) { return open(p, MINE); }
     boolean openTools(Player p) { return open(p, TOOLS); }
@@ -55,17 +55,18 @@ final class PaintPanels {
 
     private boolean open(Player p, String name) {
         try { return panels.open(p, name) != PanelOpenResult.NONE; }
-        catch (RuntimeException failure) { plugin.getLogger().fine("Panel unavailable; opening chest: " + failure); return false; }
+        catch (RuntimeException failure) { plugin.owner.getLogger().fine("Panel unavailable; opening chest: " + failure); return false; }
     }
 
     void forget(UUID player) { selected.remove(player); reviewed.remove(player); }
 
     void close() {
-        try { core.gui().panels().release(plugin); } catch (RuntimeException failure) { plugin.getLogger().fine("Panel cleanup: " + failure); }
+        try { core.gui().panels().release(plugin.owner); } catch (RuntimeException failure) { plugin.owner.getLogger().fine("Panel cleanup: " + failure); }
         selected.clear(); reviewed.clear();
     }
 
     private Result result(Player p, ArtworkStore.Result r) {
+        if (r == ArtworkStore.Result.REVIEW_HOLD) return Result.error(paint.lang().plain(p, "paint.label-reports"));
         String message = paint.lang().plain(p, "paint.result-" + r.name().toLowerCase(Locale.ROOT).replace('_', '-'), "max", paint.store.perPlayer(), "total", paint.store.total());
         return r == ArtworkStore.Result.SAVED ? Result.ok(message) : Result.error(message);
     }
@@ -110,9 +111,12 @@ final class PaintPanels {
                             Ui.button("delete").label(ctx.text("paint.button-delete")).icon(Ui.item(Material.BARRIER)).danger()
                                     .confirm(ctx.text("paint.menu-delete"), ctx.text("paint.delete-confirm", "name", chosen.name))
                                     .onClick(a -> { selected.remove(a.player().getUniqueId()); return refreshed(a, result(a.player(), paint.deleteOwn(a.player(), paint.store.get(id)))); })));
-            if (paint.screen != null && paint.screenEditor()) detail.child(Ui.button("screen").label(ctx.text("paint.button-screen")).icon(Ui.item(Material.ENDER_EYE))
+            if (paint.approval() && !chosen.approved && !chosen.submitted) detail.child(Ui.button("submit").label(ctx.text("paint.submit"))
+                    .onClick(a -> refreshed(a, result(a.player(), paint.submit(a.player(), chosen)))));
+            if (paint.screen != null && paint.screenEditor() && PaintScreen.clientDrawsScreenMaps(player)) detail.child(Ui.button("screen").label(ctx.text("paint.button-screen")).icon(Ui.item(Material.ENDER_EYE))
                     .tooltip(ctx.text("paint.menu-screen-lore"))
                     .onClick(a -> { a.closeAndThen(p -> { if (!paint.openScreen(p, paint.store.get(id))) paint.lang().send(p, "paint.screen-unavailable"); }); return Result.ok(); }));
+            else detail.child(Ui.text(ctx.text("paint.screen-unavailable")));
         }
         Panel page = Panel.page(ctx.text("paint.menu-mine-title", "count", own.size(), "max", unlimited ? "∞" : Integer.toString(paint.store.perPlayer())))
                 .subtitle(ctx.text("paint.panel-mine-hint")).icon(Ui.item(Material.FILLED_MAP)).size(Panel.Size.LARGE)
@@ -121,7 +125,7 @@ final class PaintPanels {
                         .onClick(a -> { a.closeAndThen(p -> paint.create(p, null)); return Result.ok(); }))
                 .footer(Ui.button("brush").label(ctx.text("paint.button-brush")).icon(Ui.item(Material.FEATHER))
                         .onClick(a -> { a.closeAndThen(paint::giveBrush); return Result.ok(); }))
-                .footer(Ui.button("tools").label(ctx.text("paint.button-tools")).icon(Ui.item(Material.BRUSH)).navigate(TOOLS, ""));
+                .footer(Ui.button("tools").label(ctx.text("paint.button-tools")).icon(Ui.item(Material.BRUSH)).onClick(a -> { a.closeAndThen(p -> paint.menus.openTools(p, chosen)); return Result.ok(); }));
         if (paint.moderator(player)) page.footer(Ui.button("review").label(ctx.text("paint.button-review")).icon(Ui.item(Material.SPYGLASS)).navigate(REVIEW, ""));
         return page;
     }
@@ -130,6 +134,7 @@ final class PaintPanels {
 
     Panel tools(PanelContext ctx) {
         Player player = ctx.player();
+        Artwork target = paint.menus.toolsTarget(player);
         PaintBrush brush = paint.painter(player).brush;
         PaintPalette palette = paint.store.palette();
         Ui.Select tool = Ui.select("tool", ctx.text("paint.label-tool")).value(brush.tool().name());
@@ -139,12 +144,12 @@ final class PaintPanels {
                 Ui.toggle("mirror", ctx.text("paint.label-mirror")).value(brush.mirror()).description(ctx.text("paint.menu-mirror-lore"))
                         .onChange((a, value) -> { paint.mirror(a.player(), value); a.refresh(); return Result.ok(); }));
         Ui.Box actions = Ui.row().wrap().gap(4).children(
-                Ui.button("undo").label(ctx.text("paint.menu-undo")).icon(Ui.item(Material.RECOVERY_COMPASS)).onClick(a -> { paint.undo(a.player(), null, true); return Result.ok(); }),
-                Ui.button("redo").label(ctx.text("paint.menu-redo")).icon(Ui.item(Material.COMPASS)).onClick(a -> { paint.undo(a.player(), null, false); return Result.ok(); }),
+                Ui.button("undo").label(ctx.text("paint.menu-undo")).icon(Ui.item(Material.RECOVERY_COMPASS)).onClick(a -> { paint.undo(a.player(), target, true); return Result.ok(); }),
+                Ui.button("redo").label(ctx.text("paint.menu-redo")).icon(Ui.item(Material.COMPASS)).onClick(a -> { paint.undo(a.player(), target, false); return Result.ok(); }),
                 Ui.button("pick").label(ctx.text("paint.button-pick")).icon(Ui.item(Material.SPYGLASS)).tooltip(ctx.text("paint.tool.picker-desc"))
                         .onClick(a -> { paint.tool(a.player(), PaintTool.PICKER); a.closeAndThen(p -> { }); return Result.ok(); }),
                 Ui.button("clear").label(ctx.text("paint.menu-clear")).icon(Ui.item(Material.BUCKET)).danger()
-                        .confirm(ctx.text("paint.menu-clear"), ctx.text("paint.clear-confirm")).onClick(a -> { paint.clear(a.player()); return Result.ok(); }));
+                        .confirm(ctx.text("paint.menu-clear"), ctx.text("paint.clear-confirm") + " · " + (target == null ? "—" : target.name)).onClick(a -> { paint.clear(a.player(), target); return Result.ok(); }));
         Ui.Tabs colours = Ui.tabs("colours").select(palette.groupOf(brush.colour()).name().toLowerCase(Locale.ROOT));
         for (PaintPalette.Group group : PaintPalette.Group.values()) {
             Ui.Grid grid = Ui.grid(8).gap(2);
@@ -190,6 +195,17 @@ final class PaintPanels {
             Ui.Kv stats = Ui.kv().id("review-stats").row(ctx.text("paint.label-artist"), chosen.artistName).row(ctx.text("paint.label-state"), state(ctx, chosen))
                     .row(ctx.text("paint.label-reports"), Integer.toString(chosen.reports.size())).row(ctx.text("paint.label-id"), chosen.shortId());
             detail.children(Ui.heading(chosen.name), stats);
+            PaintCanvas picture = paint.store.reviewPixels(chosen);
+            if (picture != null) {
+                List<Component> thumbnail = new ArrayList<>();
+                for (int y = 0; y < PaintCanvas.SIZE; y += 16) {
+                    var row = Component.text();
+                    for (int x = 0; x < PaintCanvas.SIZE; x += 8)
+                        row.append(Component.text("▀", TextColor.color(paint.store.palette().rgb(picture.get(x, y)))));
+                    thumbnail.add(row.build());
+                }
+                detail.child(Ui.lines(thumbnail.toArray()).maxLines(thumbnail.size()));
+            }
             List<Object> lines = new ArrayList<>();
             for (Artwork.Report r : chosen.reports.values()) lines.add(ctx.text("paint.menu-report-line", "reporter", r.reporterName(), "reason", r.reason().isEmpty() ? "-" : r.reason()));
             if (!lines.isEmpty()) detail.child(Ui.lines(lines.toArray()).maxLines(6));
@@ -202,11 +218,15 @@ final class PaintPanels {
                     Ui.button("lock").label(ctx.text(chosen.locked ? "paint.menu-unlock" : "paint.menu-lock")).icon(Ui.item(chosen.locked ? Material.TRIPWIRE_HOOK : Material.IRON_BARS))
                             .tooltip(ctx.text("paint.menu-lock-lore"))
                             .onClick(a -> refreshed(a, result(a.player(), paint.moderate(a.player(), paint.store.get(id), chosen.locked ? PaintFeature.Moderation.UNLOCK : PaintFeature.Moderation.LOCK)))));
-            if (paint.approval() && !chosen.approved) buttons.child(Ui.button("approve").label(ctx.text("paint.menu-approve")).icon(Ui.item(Material.LIME_DYE)).primary()
+            if (paint.approval() && !chosen.approved && chosen.submitted) buttons.child(Ui.button("approve").label(ctx.text("paint.menu-approve")).icon(Ui.item(Material.LIME_DYE)).primary()
                     .onClick(a -> refreshed(a, result(a.player(), paint.moderate(a.player(), paint.store.get(id), PaintFeature.Moderation.APPROVE)))));
-            if (!chosen.reports.isEmpty()) buttons.child(Ui.button("dismiss").label(ctx.text("paint.menu-dismiss")).icon(Ui.item(Material.MILK_BUCKET))
-                    .tooltip(ctx.text("paint.menu-dismiss-lore"))
-                    .onClick(a -> refreshed(a, result(a.player(), paint.moderate(a.player(), paint.store.get(id), PaintFeature.Moderation.DISMISS)))));
+            var displayedReports = List.copyOf(chosen.reports.values());
+            if (!displayedReports.isEmpty()) buttons.child(Ui.button("dismiss").label(ctx.text("paint.menu-dismiss")).icon(Ui.item(Material.MILK_BUCKET))
+                    .tooltip(ctx.text("paint.menu-dismiss-lore")).confirm(ctx.text("paint.menu-dismiss"), ctx.text("paint.menu-reports", "count", chosen.reports.size()))
+                    .onClick(a -> {
+                        if (!displayedReports.equals(List.copyOf(chosen.reports.values()))) { a.refresh(); return Result.error(ctx.text("paint.menu-reports", "count", chosen.reports.size())); }
+                        return refreshed(a, result(a.player(), paint.moderate(a.player(), paint.store.get(id), PaintFeature.Moderation.DISMISS)));
+                    }));
             buttons.child(banned
                     ? Ui.button("unban").label(ctx.text("paint.button-unban")).icon(Ui.item(Material.LEVER))
                             .onClick(a -> refreshed(a, result(a.player(), paint.unban(a.player(), chosen.artist, chosen.artistName))))
@@ -219,6 +239,8 @@ final class PaintPanels {
         }
         return Panel.page(ctx.text("paint.menu-review-title", "count", list.size())).subtitle(ctx.text("paint.panel-review-hint"))
                 .icon(Ui.item(Material.SPYGLASS)).size(Panel.Size.LARGE).child(Ui.row().gap(8).children(view, detail))
+                .footer(Ui.button("reports").label(ctx.text("paint.label-reports")).onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, false)); return Result.ok(); }))
+                .footer(Ui.button("pending").label(ctx.text("paint.state-pending")).disabled(!paint.approval()).onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, true)); return Result.ok(); }))
                 .footer(Ui.button("mine").label(ctx.text("paint.menu-mine")).icon(Ui.item(Material.FILLED_MAP)).ghost().navigate(MINE, ""));
     }
 }

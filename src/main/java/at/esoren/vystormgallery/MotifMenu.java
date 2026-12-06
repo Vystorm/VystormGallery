@@ -39,6 +39,7 @@ final class MotifMenu implements InventoryHolder {
     private final List<String> keys = new ArrayList<>();
     private final Map<Integer, String> controls = new HashMap<>();
     private Inventory inventory;
+    boolean changePicker;
 
     private MotifMenu(UUID painting, int motifCount, int page, int controlCount) {
         this.painting = painting;
@@ -52,7 +53,7 @@ final class MotifMenu implements InventoryHolder {
 
     /** Opens on {@code page}, or with -1 on the page that shows the current motif. */
     static Inventory build(PlatformCompatInterface platform, Lang lang, Player player, UUID painting, List<Cycle.Variant> motifs, String current, Registry<Art> registry, List<Control> controls, int page,
-            java.util.Set<String> favourites, boolean favouritesOn) {
+            java.util.Set<String> favourites, boolean favouritesOn, MotifAlbum album) {
         int pages = Cycle.pages(motifs.size(), controls.size()), perPage = Cycle.perPage(motifs.size(), controls.size());
         if (page < 0) {
             int index = 0;
@@ -80,6 +81,7 @@ final class MotifMenu implements InventoryHolder {
                 platform.displayName(meta, lang.component(player, favourite ? "menu-name-favourite" : "menu-name", "art", GalleryPlugin.title(art)).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
                 List<net.kyori.adventure.text.Component> lore = new ArrayList<>();
                 lore.add(lang.component(player, isCurrent ? "menu-current" : "menu-size", "size", variant.width() + "×" + variant.height()).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
+                if (album != null && album.has(variant.key())) lore.add(net.kyori.adventure.text.Component.text("✓ ").append(lang.component(player, "album.title")));
                 if (favouritesOn) lore.add(lang.component(player, favourite ? "menu-favourite-remove" : "menu-favourite-add").decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE));
                 platform.lore(meta, lore);
                 if (isCurrent) meta.setEnchantmentGlintOverride(true);
@@ -141,7 +143,7 @@ final class MotifMenu implements InventoryHolder {
             if (control != null) plugin.control(player, menu.painting, control, right, menu.page);
             else if (pages > 1 && slot == PREVIOUS && menu.page > 0) turn(player, menu, menu.page - 1);
             else if (pages > 1 && slot == NEXT && menu.page < pages - 1) turn(player, menu, menu.page + 1);
-            else if (slot >= 0 && slot < menu.keys.size() && shift && plugin.favouritesEnabled()) {
+            else if (slot >= 0 && slot < menu.keys.size() && shift && !menu.changePicker && plugin.favouritesEnabled()) {
                 plugin.toggleFavourite(player, menu.keys.get(slot));
                 turn(player, menu, menu.page);
             }
@@ -151,7 +153,10 @@ final class MotifMenu implements InventoryHolder {
         /** Next tick, because opening an inventory inside its own click event is not allowed. */
         private void turn(Player player, MotifMenu menu, int page) {
             plugin.tasks().later(1L, () -> {
-                if (compat.platform().getEntity(player.getWorld(), menu.painting) instanceof Painting painting && painting.isValid()) plugin.openMenu(player, painting, page);
+                if (compat.platform().getEntity(player.getWorld(), menu.painting) instanceof Painting painting && painting.isValid()) {
+                    if (menu.changePicker) plugin.changeChest(player, painting, plugin.fittingMotifs(player, painting), page);
+                    else plugin.openMenu(player, painting, page);
+                }
                 else player.closeInventory();
             });
         }

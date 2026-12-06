@@ -18,9 +18,16 @@ class MotifPanelTest {
         return PanelTesting.render(MotifPanel.panel(PanelTestSupport.context(mock(Player.class), language), overview, selected, page,
                 mock(MotifPanel.Actions.class), (a, v) -> Result.ok(), (a, v) -> Result.ok()));
     }
+    @Test void slideshowSettingsKeepTheirReleasedTabPosition() throws Exception {
+        var doc = write(overview(true), "minecraft:pool", 0, "en");
+        var settings = PanelTesting.find(doc, "motif-tabs").getAsJsonArray("tabs").get(1).getAsJsonObject();
+        assertEquals("settings", settings.get("id").getAsString());
+        assertFalse(PanelTesting.find(settings, "slideshow").has("confirm"));
+    }
+
     @Test void givenSelectedMotif_whenRendered_thenDetailsCurrentStateAndControlsAreShown() throws Exception {
         JsonObject doc = write(overview(true), "minecraft:pool", 0, "en");
-        assertTrue(PanelTesting.ids(doc).containsAll(List.of("motifs", "motif-stats", "current", "apply", "favourite", "lock", "slideshow", "interval")));
+        assertTrue(PanelTesting.ids(doc).containsAll(List.of("motifs", "motif-stats", "current", "apply", "favourite", "lock", "slideshow", "interval", "hub", "filter")));
         assertEquals("minecraft:pool", PanelTesting.find(doc, "motifs").get("selected").getAsString());
         assertTrue(doc.toString().contains("2×1") && doc.toString().contains("Alex"));
         assertEquals("Hang this motif", PanelTesting.plain(PanelTesting.find(doc, "apply").get("label")));

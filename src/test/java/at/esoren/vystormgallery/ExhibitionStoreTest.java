@@ -14,13 +14,34 @@ class ExhibitionStoreTest {
     ExhibitionStore.PaintingRef painting() { return new ExhibitionStore.PaintingRef(UUID.randomUUID(), UUID.randomUUID(), 1, 70, 3, "minecraft:kebab"); }
     @Test void privateDraftBecomesPublicAndVotesSurviveRestartWithoutSelfVoting() {
         var s = store(); s.create(owner, "museum"); var e = s.own(owner, "museum");
-        assertTrue(s.visible(visitor).isEmpty()); assertEquals(ExhibitionStore.Result.INVALID, s.publish(owner, e.id(), true));
+        assertTrue(s.visible(visitor).isEmpty()); assertEquals(ExhibitionStore.Result.EMPTY, s.publish(owner, e.id(), true));
         s.painting(owner, e.id(), painting(), true); s.describe(owner, e.id(), "Our paintings", true); s.publish(owner, e.id(), true);
         assertEquals(ExhibitionStore.Result.DENIED, s.vote(owner, e.id()));
         assertEquals(ExhibitionStore.Result.SAVED, s.vote(visitor, e.id()));
         s = store(); assertEquals(1, s.visible(visitor).size()); assertEquals(Set.of(visitor), s.get(e.id()).votes());
         s.vote(visitor, e.id()); assertTrue(store().get(e.id()).votes().isEmpty());
     }
+    @Test void reorderedUnicodeShowSurvivesReloadAndRejectsVisitors() throws Exception {
+        var s = store();
+        assertEquals(ExhibitionStore.Result.SAVED, s.create(owner, "Été画廊"));
+        var show = s.own(owner, "été画廊");
+        var first = painting();
+        var second = painting();
+        s.painting(owner, show.id(), first, true);
+        s.painting(owner, show.id(), second, true);
+        assertEquals(ExhibitionStore.Result.DENIED, s.move(visitor, show.id(), 1, 2));
+        assertEquals(ExhibitionStore.Result.SAVED, s.move(owner, show.id(), 1, 2));
+        var path = dir.resolve("exhibitions.yml");
+        String healthy = Files.readString(path);
+        Files.writeString(path, healthy + "  broken-entry: {}\n");
+        s.reload();
+        assertEquals(List.of(second, first), s.get(show.id()).paintings());
+        assertEquals(ExhibitionStore.Result.UNAVAILABLE, s.create(owner, "draft"));
+        Files.writeString(path, healthy);
+        s.reload();
+        assertEquals(ExhibitionStore.Result.SAVED, s.create(owner, "draft"));
+    }
+
     @Test void ownerPermissionsAreCheckedForEveryMutation() {
         var s = store(); s.create(owner, "a"); var e = s.own(owner, "a");
         assertEquals(ExhibitionStore.Result.DENIED, s.painting(visitor, e.id(), painting(), true));

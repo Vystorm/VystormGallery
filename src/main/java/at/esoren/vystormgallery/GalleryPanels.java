@@ -22,7 +22,7 @@ final class GalleryPanels {
     private final Map<UUID, Integer> browserPages = new HashMap<>();
 
     private GalleryPanels(GalleryPlugin plugin, API core, Exhibitions exhibitions, ExhibitionStore store) {
-        this.plugin = plugin; this.core = core; this.exhibitions = exhibitions; this.store = store; panels = core.gui().panels().of(plugin);
+        this.plugin = plugin; this.core = core; this.exhibitions = exhibitions; this.store = store; panels = core.gui().panels().of(plugin.owner);
     }
     static GalleryPanels register(GalleryPlugin plugin, API core, Exhibitions exhibitions, ExhibitionStore store) {
         GalleryPanels integration = new GalleryPanels(plugin, core, exhibitions, store);
@@ -36,19 +36,20 @@ final class GalleryPanels {
                     Painting painting = target == null ? null : plugin.panelPainting(ctx.player(), target.id());
                     if (painting == null) return unavailable(ctx);
                     var favourites = plugin.favouritesEnabled() ? plugin.favourites(ctx.player()) : Set.<String>of();
+                    MotifAlbum album = plugin.albumEnabled() ? plugin.album(ctx.player()) : null;
                     List<MotifPanel.Row> rows = new ArrayList<>();
-                    for (var variant : plugin.motifCandidates(ctx.player(), painting)) {
+                    for (var variant : plugin.filteredMotifs(ctx.player(), painting)) {
                         Art art = GalleryPlugin.arts().get(NamespacedKey.fromString(variant.key()));
-                        if (art != null) rows.add(new MotifPanel.Row(variant.key(), GalleryPlugin.title(art), variant.width() + "×" + variant.height(), favourites.contains(variant.key())));
+                        if (art != null) rows.add(new MotifPanel.Row(variant.key(), album != null && album.has(variant.key()) ? net.kyori.adventure.text.Component.text("✓ ").append(GalleryPlugin.title(art)) : GalleryPlugin.title(art), variant.width() + "×" + variant.height(), favourites.contains(variant.key())));
                     }
                     String current = ((Keyed) painting.getArt()).getKey().toString();
                     return motifs.render(ctx, new MotifPanel.Overview(painting.getUniqueId(), rows, current,
                             plugin.favouritesEnabled(), plugin.lock().enabled() && ctx.player().hasPermission("vystormgallery.lock"),
                             plugin.lock().owner(painting) != null, plugin.lock().ownerName(painting),
                             plugin.slideshowEnabled() && ctx.player().hasPermission("vystormgallery.slideshow"), plugin.slideshow().seconds(painting),
-                            plugin.slideshow().minSeconds(), plugin.slideshow().maxSeconds(), plugin.slideshow().defaultSeconds(),
+                            plugin.slideshow().minSeconds(), plugin.slideshow().maxSeconds(), plugin.slideshow().interval(painting),
                             plugin.playlistsAvailable(ctx.player()) ? playlist(painting, current) : null, true, plugin.undoAvailable()), motifActions);
-                }).fallback(this::motifFallback).build());
+                }).dialogFallback(true).fallback(this::motifFallback).build());
         panels.register(ExhibitionPanel.DETAIL, PanelSpec.builder(plugin.lang().ref("exhibitions.title"))
                 .access(p -> allowed(p) && GalleryPlugin.enabled(plugin, Feature.EXHIBITIONS)).render(ctx -> {
                     Target target = shows.get(ctx.player().getUniqueId());
@@ -60,16 +61,23 @@ final class GalleryPanels {
                         if (world != null && world.isChunkLoaded(ref.x() >> 4, ref.z() >> 4)
                                 && core.compat().platform().getEntity(world, ref.entity()) instanceof Painting found && found.isValid()) painting = found;
                         String motif = painting == null ? ref.motif() : ((Keyed) painting.getArt()).getKey().toString();
+                        boolean loaded = painting != null;
+                        if (motif.startsWith("gallery:")) {
+                            Object label = world != null && world.isChunkLoaded(ref.x() >> 4, ref.z() >> 4)
+                                    ? plugin.stopTitle(core.compat().platform().getEntity(world, ref.entity()), ref, ctx.player()) : null;
+                            loaded = label != null;
+                            motif = loaded ? label.toString() : ctx.text("exhibitions.unloaded");
+                        }
                         rows.add(new ExhibitionPanel.PaintingRow(ref.entity(), motif,
-                                (world == null ? ref.world().toString() : world.getName()) + " " + ref.x() + ", " + ref.y() + ", " + ref.z(), painting != null));
+                                (world == null ? ref.world().toString() : world.getName()) + " " + ref.x() + ", " + ref.y() + ", " + ref.z(), loaded));
                     }
                     return detail.detail(ctx, new ExhibitionPanel.Overview(entry(e), rows, e.owner().equals(ctx.player().getUniqueId()),
                             e.votes().contains(ctx.player().getUniqueId()), plugin.tours().enabled() && rows.size() >= 2), exhibitionActions);
-                }).fallback(this::exhibitionFallback).build());
+                }).dialogFallback(true).fallback(this::exhibitionFallback).build());
         panels.register(ExhibitionPanel.BROWSER, PanelSpec.builder(plugin.lang().ref("exhibitions.title"))
-                .access(p -> allowed(p) && GalleryPlugin.enabled(plugin, Feature.EXHIBITIONS)).render(ctx -> browser.browser(ctx, store.visible(ctx.player().getUniqueId()).stream().map(GalleryPanels::entry).toList(), exhibitionActions))
+                .access(p -> allowed(p) && GalleryPlugin.enabled(plugin, Feature.EXHIBITIONS)).render(ctx -> browser.browser(ctx, exhibitions.filtered(ctx.player()).stream().map(GalleryPanels::entry).toList(), exhibitionActions))
                 .menu(MenuCategory.COMMUNITY, Material.PAINTING, plugin.lang().ref("exhibitions.description"))
-                .fallback(p -> exhibitions.listChest(p, browserPages.getOrDefault(p.getUniqueId(), 0))).build());
+                .dialogFallback(true).fallback(p -> exhibitions.listChest(p, browserPages.getOrDefault(p.getUniqueId(), 0))).build());
     }
     /** The painting's playlist in order; entries whose motif is gone (datapack removed) keep their key as title. */
     private MotifPanel.Playlist playlist(Painting painting, String current) {
@@ -89,7 +97,7 @@ final class GalleryPanels {
     private static Panel unavailable(PanelContext ctx) {
         return Panel.page(ctx.text("exhibitions.title")).child(Ui.text(ctx.text("exhibitions.result-denied")));
     }
-    private boolean allowed(Player player) { return plugin.isEnabled() && player.isOnline() && player.hasPermission("vystormgallery.use"); }
+    private boolean allowed(Player player) { return plugin.owner.isEnabled() && player.isOnline() && player.hasPermission("vystormgallery.use"); }
     boolean openMotifs(Player player, Painting painting, int page) {
         if (!allowed(player) || plugin.panelPainting(player, painting.getUniqueId()) == null) { plugin.lang().send(player, "denied"); return true; }
         Target old = paintings.put(player.getUniqueId(), new Target(painting.getUniqueId(), page));
@@ -109,7 +117,7 @@ final class GalleryPanels {
     }
     private boolean open(Player player, String name) {
         try { return panels.open(player, name) != PanelOpenResult.NONE; }
-        catch (RuntimeException failure) { plugin.getLogger().fine("Panel unavailable; opening chest: " + failure); return false; }
+        catch (RuntimeException failure) { plugin.owner.getLogger().fine("Panel unavailable; opening chest: " + failure); return false; }
     }
     private void motifFallback(Player player) {
         Target target = paintings.get(player.getUniqueId());
@@ -120,12 +128,14 @@ final class GalleryPanels {
         Target target = shows.get(player.getUniqueId());
         if (target != null) exhibitions.openChest(player, target.id(), target.chestPage());
     }
+    void resetBrowser(Player p) { browser.forget(p.getUniqueId()); }
+    void resetMotifs(Player p) { motifs.firstPage(p.getUniqueId()); }
     void forget(UUID player) {
         paintings.remove(player); shows.remove(player); browserPages.remove(player);
         motifs.forget(player); browser.forget(player); detail.forget(player);
     }
     void close() {
-        try { core.gui().panels().release(plugin); } catch (RuntimeException failure) { plugin.getLogger().fine("Panel cleanup: " + failure); }
+        try { core.gui().panels().release(plugin.owner); } catch (RuntimeException failure) { plugin.owner.getLogger().fine("Panel cleanup: " + failure); }
         paintings.clear(); shows.clear(); browserPages.clear();
     }
     private Result denied(Player p) { return Result.error(plugin.lang().plain(p, "denied")); }
@@ -136,6 +146,10 @@ final class GalleryPanels {
     }
 
     final MotifPanel.Actions motifActions = new MotifPanel.Actions() {
+        public void hub(Player p) { plugin.hub(p); }
+        public boolean filtered(Player p) { return plugin.motifFilter.active(p); }
+        public void filter(Player p, UUID id) { plugin.filterMotifs(p, id); }
+        public String slideshowStatus(Player p, UUID id) { Painting painting = plugin.panelPainting(p, id); return painting == null ? "" : plugin.slideshow().status(p, painting); }
         public boolean allowed(Player p, UUID id) { return GalleryPanels.this.allowed(p) && plugin.panelPainting(p, id) != null; }
         private Art offered(Player p, UUID id, String key) {
             if (!allowed(p, id)) return null;
@@ -185,7 +199,8 @@ final class GalleryPanels {
             if (!allowed(p, id) || !plugin.slideshowEnabled() || !p.hasPermission("vystormgallery.slideshow")) return denied(p);
             Painting painting = plugin.panelPainting(p, id);
             if (!plugin.lock().canEdit(p, painting)) return denied(p);
-            int expected = plugin.slideshow().nextInterval(plugin.slideshow().seconds(painting));
+            int running = plugin.slideshow().seconds(painting);
+            int expected = plugin.slideshow().nextInterval(running > 0 ? running : plugin.slideshow().interval(painting));
             plugin.slideshow().click(p, painting, true);
             return plugin.slideshow().seconds(painting) == expected ? Result.ok() : denied(p);
         }
@@ -199,6 +214,11 @@ final class GalleryPanels {
         }
     };
     final ExhibitionPanel.Actions exhibitionActions = new ExhibitionPanel.Actions() {
+        public void caption(Player p, UUID id, UUID stop, int page) { exhibitions.editCaption(p, id, stop, page); }
+        public boolean touring(Player p) { return plugin.tours().touring(p); }
+        public void stop(Player p) { plugin.tours().stop(p); }
+        public boolean filtered(Player p) { return exhibitions.filter.active(p); }
+        public void filter(Player p) { exhibitions.filter(p); }
         public boolean allowed(Player p, UUID id) {
             if (!GalleryPanels.this.allowed(p)) return false;
             var e = id == null ? null : store.get(id);

@@ -1,6 +1,6 @@
 plugins { id 'java' }
 group = 'at.esoren'
-version = '1.23.0'
+version = '1.24.3'
 repositories {
     mavenCentral()
     maven { url = 'https://repo.papermc.io/repository/maven-public/' }
@@ -16,7 +16,18 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.0.1'
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    exclude '**/LiteStartupTest.class'
+}
+tasks.register('liteTest', Test) {
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.output.classesDirs
+    def coreJar = files(providers.gradleProperty('vystormCoreJar').getOrElse('libs/Vystorm_Core.jar'))
+    classpath = sourceSets.test.runtimeClasspath - coreJar
+    include '**/LiteStartupTest.class'
+}
+tasks.named('check') { dependsOn 'liteTest' }
 processResources { inputs.property('version', project.version); filesMatching('plugin.yml') { expand(version: project.version) } }
 jar { archiveFileName = "VystormGallery-${project.version}.jar"; from('LICENSE'); from('PROVENANCE.md') }
 
@@ -53,3 +64,12 @@ tasks.register('test1206', JavaExec) {
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
 }
 tasks.named('check') { dependsOn 'test1206' }
+
+tasks.register('lite1206', JavaExec) {
+    dependsOn 'compileCompatTestJava'
+    classpath = files(tasks.named('compileCompatTestJava').map { it.destinationDirectory }) +
+            sourceSets.main.output + fileTree(paper1206Libraries) { include '**/*.jar' }
+    mainClass = 'at.esoren.vystormgallery.LegacyLiteSmoke'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
+}
+tasks.named('check') { dependsOn 'lite1206' }

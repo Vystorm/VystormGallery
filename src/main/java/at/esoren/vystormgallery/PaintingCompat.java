@@ -15,6 +15,7 @@ public final class PaintingCompat {
         int height(Art art);
         Component title(Art art);
         void preview(ItemStack item, Art art);
+        default String asset(Art art) { return ((org.bukkit.Keyed) art).getKey().toString(); }
         boolean previews();
     }
 

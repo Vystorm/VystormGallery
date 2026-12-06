@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 class PlaylistMenuTest {
     @SuppressWarnings("unchecked")
     private static PlaylistMenu menu(List<String> entries, Map<Integer, String> buttons) throws Exception {
-        var constructor = PlaylistMenu.class.getDeclaredConstructor(UUID.class, int.class, int.class, int.class, boolean.class);
+        var constructor = PlaylistMenu.class.getDeclaredConstructor(UUID.class, int.class, int.class, int.class);
         constructor.setAccessible(true);
-        PlaylistMenu menu = constructor.newInstance(UUID.randomUUID(), 0, 1, 18, false);
+        PlaylistMenu menu = constructor.newInstance(UUID.randomUUID(), 0, 1, 18);
         var keys = PlaylistMenu.class.getDeclaredField("keys"); keys.setAccessible(true);
         ((List<String>) keys.get(menu)).addAll(entries);
         var map = PlaylistMenu.class.getDeclaredField("buttons"); map.setAccessible(true);

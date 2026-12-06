@@ -19,20 +19,41 @@ import org.bukkit.persistence.PersistentDataType;
 final class PaintingLock {
     private final GalleryPlugin plugin;
     private final Vystorm.vystorm_core.compat.PlatformCompatInterface platform;
-    private final NamespacedKey ownerKey, nameKey;
+    private final NamespacedKey ownerKey, nameKey, placerKey;
     private boolean enabled = true, protectBreak = true, protectExplosions = true;
 
     PaintingLock(GalleryPlugin plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface platform) {
         this.plugin = plugin;
         this.platform = platform;
-        ownerKey = new NamespacedKey(plugin, "owner");
-        nameKey = new NamespacedKey(plugin, "owner-name");
+        placerKey = new NamespacedKey(plugin.owner, "placer");
+        ownerKey = new NamespacedKey(plugin.owner, "owner");
+        nameKey = new NamespacedKey(plugin.owner, "owner-name");
     }
 
     void load(ConfigurationSection config) {
         enabled = config == null || config.getBoolean("enabled", true);
         protectBreak = config == null || config.getBoolean("protect-break", true);
         protectExplosions = config == null || config.getBoolean("protect-explosions", true);
+    }
+
+    void placed(Player player, Painting painting) {
+        painting.getPersistentDataContainer().set(placerKey, PersistentDataType.STRING, player.getUniqueId().toString());
+    }
+
+    boolean transfer(Player player, Painting painting, Player recipient) {
+        if (!enabled || recipient == null || !player.hasPermission("vystormgallery.lock")
+                || !plugin.flags.allowedOrTell(GalleryFlags.Key.PAINTING_LOCK, player, painting.getLocation())
+                || !plugin.mayInteract(player, painting)) return false;
+        var data = painting.getPersistentDataContainer();
+        String holder = owner(painting);
+        if (holder == null) holder = data.get(placerKey, PersistentDataType.STRING);
+        if (!player.getUniqueId().toString().equals(holder) && !player.hasPermission("vystormgallery.bypass")) return false;
+        if (owner(painting) != null) {
+            data.set(ownerKey, PersistentDataType.STRING, recipient.getUniqueId().toString());
+            data.set(nameKey, PersistentDataType.STRING, recipient.getName());
+        }
+        placed(recipient, painting);
+        return true;
     }
 
     boolean enabled() { return enabled; }
@@ -79,6 +100,10 @@ final class PaintingLock {
             data.remove(nameKey);
             plugin.lang().send(player, "unlocked");
             return true;
+        }
+        String placer = data.get(placerKey, PersistentDataType.STRING);
+        if (placer != null && !placer.equals(player.getUniqueId().toString()) && !player.hasPermission("vystormgallery.bypass")) {
+            plugin.lang().send(player, "denied"); return false;
         }
         data.set(ownerKey, PersistentDataType.STRING, player.getUniqueId().toString());
         data.set(nameKey, PersistentDataType.STRING, player.getName());

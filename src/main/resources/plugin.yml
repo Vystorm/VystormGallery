@@ -1,10 +1,10 @@
 name: VystormGallery
 version: '${version}'
-main: at.esoren.vystormgallery.GalleryPlugin
+main: at.esoren.vystormgallery.GalleryBootstrap
 api-version: '1.20.6'
 author: Esoren
-depend: [vystorm_core]
-website: https://vystorm.net
+softdepend: [vystorm_core]
+website: https://www.spigotmc.org/resources/vystorm-core.139848/
 description: Right-click a painting and scroll to flip through every motif that fits the wall.
 permissions:
   vystormgallery.use:

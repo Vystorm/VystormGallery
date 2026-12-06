@@ -39,6 +39,29 @@ final class PaintBrush {
 
     List<Byte> recent() { return List.copyOf(recent); }
 
+    String encode() {
+        return tool.name() + ";" + beforePicker.name() + ";" + colour + ";" + mirror + ";"
+                + String.join(",", recent.stream().map(String::valueOf).toList());
+    }
+
+    void restore(String saved) {
+        if (saved == null || saved.length() > 128) return;
+        String[] parts = saved.split(";", -1);
+        if (parts.length != 5) return;
+        try {
+            byte selected = Byte.parseByte(parts[2]);
+            List<Byte> colours = new ArrayList<>();
+            for (String value : parts[4].split(",")) if (!value.isEmpty()) colours.add(Byte.parseByte(value));
+            if (!PaintPalette.valid(selected) || colours.size() > RECENT || colours.stream().anyMatch(c -> !PaintPalette.valid(c))) return;
+            tool = PaintTool.parse(parts[0], tool);
+            beforePicker = PaintTool.parse(parts[1], beforePicker);
+            colour = selected;
+            mirror = Boolean.parseBoolean(parts[3]);
+            recent.clear();
+            recent.addAll(colours);
+        } catch (NumberFormatException ignored) { }
+    }
+
     boolean mirror() { return mirror; }
     void mirror(boolean on) { mirror = on; }
 

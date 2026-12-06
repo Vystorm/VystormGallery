@@ -14,7 +14,7 @@ final class ExhibitionStore {
         Exhibition { paintings = List.copyOf(paintings); votes = Set.copyOf(votes); }
         boolean visible(UUID viewer) { return published || owner.equals(viewer); }
     }
-    enum Result { SAVED, MISSING, DENIED, INVALID, LIMIT, UNAVAILABLE }
+    enum Result { SAVED, MISSING, DENIED, INVALID, EMPTY, TARGET, LIMIT, UNAVAILABLE }
     private final Path file; private final Logger log; private final AtomicFilesInterface files;
     private Map<UUID, Exhibition> entries = new LinkedHashMap<>(); private boolean readOnly;
     /** Defaults of {@code exhibitions.max-per-owner} and {@code exhibitions.max-paintings} (the fixed limits before 1.19.1). */
@@ -29,16 +29,21 @@ final class ExhibitionStore {
     /** @param files Core's file part, {@code api.data().files()} */
     ExhibitionStore(Path file, Logger log, AtomicFilesInterface files) {
         this.file = file; this.log = log; this.files = files;
+        reload();
+    }
+    void reload() {
         if (!Files.exists(file)) return;
+        readOnly = false;
+        entries = new LinkedHashMap<>();
         try {
             YamlConfiguration y = new YamlConfiguration(); y.load(file.toFile());
             var section = y.getConfigurationSection("exhibitions");
             if (section == null) throw new IllegalArgumentException("missing exhibitions section");
-            for (String key : section.getKeys(false)) {
+            for (String key : section.getKeys(false)) try {
                 String p = "exhibitions." + key + "."; UUID id = UUID.fromString(key), owner = UUID.fromString(y.getString(p + "owner", ""));
                 if (!y.isString(p + "name") || !y.isString(p + "title") || !y.isString(p + "description")) throw new IllegalArgumentException("invalid exhibition texts");
                 String name = y.getString(p + "name", ""), title = y.getString(p + "title", ""), description = y.getString(p + "description", "");
-                if (!name.matches("[A-Za-z0-9_-]{1,24}") || !text(title, 64, false) || !text(description, 240, true) || own(owner, name) != null) throw new IllegalArgumentException("invalid exhibition");
+                if (!name.matches("[\\p{L}\\p{N}_-][\\p{L}\\p{M}\\p{N}_-]{0,23}") || !text(title, 64, false) || !text(description, 240, true) || own(owner, name) != null) throw new IllegalArgumentException("invalid exhibition");
                 if (!(y.get(p + "paintings") instanceof List<?> rawPaintings) || rawPaintings.stream().anyMatch(r -> !(r instanceof Map<?, ?>))
                         || !(y.get(p + "votes") instanceof List<?> rawVotes) || rawVotes.stream().anyMatch(r -> !(r instanceof String))
                         || !y.isBoolean(p + "published") || entries.values().stream().filter(e -> e.owner().equals(owner)).count() >= CEILING)
@@ -52,6 +57,9 @@ final class ExhibitionStore {
                 Set<UUID> votes = new HashSet<>(); for (String voter : y.getStringList(p + "votes")) votes.add(UUID.fromString(voter));
                 if (paintings.size() > CEILING || paintings.stream().map(PaintingRef::entity).distinct().count() != paintings.size()) throw new IllegalArgumentException("invalid paintings");
                 entries.put(id, new Exhibition(id, owner, name, title, description, y.getBoolean(p + "published"), paintings, votes));
+            } catch (RuntimeException invalid) {
+                readOnly = true;
+                log.warning("Invalid exhibition " + key + ": " + invalid.getMessage());
             }
         } catch (Exception failure) { entries.clear(); readOnly = true; log.warning("Exhibitions retained unchanged; editing disabled after load failure: " + failure.getMessage()); }
     }
@@ -68,11 +76,11 @@ final class ExhibitionStore {
     Exhibition get(UUID id) { return entries.get(id); }
     /** Every exhibition, for counts (placeholders). */
     java.util.Collection<Exhibition> all() { return List.copyOf(entries.values()); }
-    Exhibition own(UUID owner, String name) { return entries.values().stream().filter(e -> e.owner().equals(owner) && e.name().equalsIgnoreCase(name)).findFirst().orElse(null); }
+    Exhibition own(UUID owner, String name) { return entries.values().stream().filter(e -> e.owner().equals(owner) && (e.name().equalsIgnoreCase(name) || e.id().toString().equals(name))).findFirst().orElse(null); }
     List<Exhibition> visible(UUID viewer) { return entries.values().stream().filter(e -> e.visible(viewer)).sorted(Comparator.comparingInt((Exhibition e) -> e.votes().size()).reversed().thenComparing(Exhibition::name)).toList(); }
     Result create(UUID owner, String name) {
         if (readOnly) return Result.UNAVAILABLE;
-        if (name == null || !name.matches("[A-Za-z0-9_-]{1,24}") || own(owner, name) != null) return Result.INVALID;
+        if (name == null || !name.matches("[\\p{L}\\p{N}_-][\\p{L}\\p{M}\\p{N}_-]{0,23}") || own(owner, name) != null) return Result.INVALID;
         if (entries.values().stream().filter(e -> e.owner().equals(owner)).count() >= perOwner) return Result.LIMIT;
         return save(new Exhibition(UUID.randomUUID(), owner, name, name, "", false, List.of(), Set.of()), false);
     }
@@ -95,9 +103,19 @@ final class ExhibitionStore {
         if (paintings.equals(e.paintings())) return Result.SAVED; // nothing changed: keep votes and order
         return save(new Exhibition(id, actor, e.name(), e.title(), e.description(), e.published() && !paintings.isEmpty(), paintings, Set.of()), false);
     }
+    Result move(UUID actor, UUID id, int from, int to) {
+        Exhibition e = get(id);
+        Result error = edit(actor, e);
+        if (error != null) return error;
+        List<PaintingRef> stops = new ArrayList<>(e.paintings());
+        if (from < 1 || to < 1 || from > stops.size() || to > stops.size()) return Result.INVALID;
+        stops.add(to - 1, stops.remove(from - 1));
+        return save(new Exhibition(id, actor, e.name(), e.title(), e.description(), e.published(), stops, e.votes()), false);
+    }
+
     Result publish(UUID actor, UUID id, boolean published) {
         Exhibition e = get(id); Result error = edit(actor, e); if (error != null) return error;
-        if (published && e.paintings().isEmpty()) return Result.INVALID;
+        if (published && e.paintings().isEmpty()) return Result.EMPTY;
         return save(new Exhibition(id, actor, e.name(), e.title(), e.description(), published, e.paintings(), e.votes()), false);
     }
     Result vote(UUID actor, UUID id) {

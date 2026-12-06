@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 final class Artwork implements EaselPen.Target {
     /** One report by one player (a player reports an artwork at most once). */
-    record Report(UUID reporter, String reporterName, String reason, long at) {}
+    record Report(UUID reporter, String reporterName, String reason, long at, boolean snapshot) {}
 
     final UUID id;
     final UUID artist;
@@ -24,11 +24,17 @@ final class Artwork implements EaselPen.Target {
     final Map<UUID, Report> reports = new LinkedHashMap<>();
 
     private PaintCanvas canvas;
+    PaintCanvas publishedPicture;
+    final Map<UUID, PaintCanvas> reportedPictures = new LinkedHashMap<>();
+    boolean publishedSnapshot, submitted = true;
     private PaintHistory history;
     /** The picture file could not be read or kept aside: never written over during this run. */
     boolean keepFile;
     /** Pixels changed since the last save. */
-    boolean unsaved;
+    volatile boolean unsaved;
+    volatile long revision;
+    volatile long queuedRevision = -1;
+    volatile long persistedRevision;
 
     Artwork(UUID id, UUID artist, String artistName, String name, long created) {
         this.id = id; this.artist = artist; this.artistName = artistName; this.name = name; this.created = created; this.changed = created;
@@ -52,15 +58,10 @@ final class Artwork implements EaselPen.Target {
         return history;
     }
 
-    boolean hasHistory() { return history != null; }
-
-    /** Drops undo and redo (artist left or stopped painting for a while). */
-    void forgetHistory() { history = null; }
-
-    @Override public void changed() { unsaved = true; changed = System.currentTimeMillis(); }
+    @Override public synchronized void changed() { revision++; unsaved = true; changed = System.currentTimeMillis(); }
 
     /** Shown to everybody (not hidden, and approved when approval is required). */
-    boolean publicFor(boolean approvalRequired) { return !hidden && (approved || !approvalRequired); }
+    boolean publicFor(boolean approvalRequired) { return !hidden && (approved || publishedSnapshot || !approvalRequired); }
 
     String shortId() { return id.toString().substring(0, 8); }
 }

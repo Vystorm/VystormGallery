@@ -38,12 +38,12 @@ enum Feature {
     PLAYLISTS("slideshow.playlists.enabled"),
     UNDO("undo.enabled"),
     ALBUM("album.enabled"),
+    ALBUM_REWARDS("album.rewards-enabled", true, ALBUM),
     EXHIBITIONS("exhibitions.enabled"),
     TOURS("tours.enabled"),
     PROTECTION_CHECK("protection-check.enabled"),
     /** The rankings gallery:votes and gallery:paintings in Core's placeholders (1.20.0; needs Core 0.67.0 and exhibitions). */
     RANKINGS("rankings.enabled"),
-    /** Read once when the plugin starts. */
     TUTORIAL("tutorial.enabled"),
     /** Painting in game (1.22.0): artworks on maps, the easel, My artworks; the switches below need it. */
     PAINTING("painting.enabled"),
@@ -54,7 +54,8 @@ enum Feature {
     /** /vgallery report and the Report button. */
     PAINT_REPORTS("painting.reports.enabled", true, PAINTING),
     /** New and changed artworks show only to their artist and staff until staff approve them. Off by default. */
-    PAINT_APPROVAL("painting.require-approval", false, PAINTING);
+    PAINT_APPROVAL("painting.require-approval", false, PAINTING),
+    PAINT_FRAME_MAP("painting.empty-map-in-frame", true, PAINTING);
 
     final String path;
     /** The value when the key is missing from config.yml. */
@@ -72,8 +73,6 @@ enum Feature {
     /** Language key of the readable name shown in {@code /vadmin features}. */
     String label() { return "switch-names." + name().toLowerCase(Locale.ROOT).replace('_', '-'); }
 
-    /** Applies only after a server restart. */
-    boolean needsRestart() { return this == TUTORIAL; }
 
     /** The switches as read from a config; a missing key counts as on. */
     static final class Switches {
