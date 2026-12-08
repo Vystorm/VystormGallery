@@ -1,3 +1,7 @@
+## 1.24.4
+
+- Requires Vystorm Core again (the no-Core Lite mode was removed).
+
 ## 1.24.3 — 2026-12-06
 
 - Place an empty map in an empty item frame to start a blank artwork of your own. The frame shows the canvas immediately, and a chat hint explains how to get a paintbrush. Admins can turn this off with the “Empty maps as canvases” switch.
