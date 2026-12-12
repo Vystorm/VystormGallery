@@ -1,3 +1,7 @@
+## 1.24.6 — 2026-12-12
+
+- Minecraft 1.20.6 only: changing paintings works again. Scrolling through the motifs, `/vgallery random`, `/vgallery undo`, the painting brush, slideshows and the choice in the motif menu stopped with an error.
+
 ## 1.24.5 — 2026-12-12
 
 - `/vgallery exhibitions create` with a space in the name now says the name is not allowed and shows the name rule (letters, numbers, _ or -), instead of "Exhibition not found". The chest menu shows the same rule after a refused name.

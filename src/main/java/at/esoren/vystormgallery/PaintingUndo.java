@@ -15,7 +15,7 @@ final class PaintingUndo {
     private final Map<UUID, Change> changes = new HashMap<>();
 
     void remember(Player player, Painting painting, Art before, Art after) {
-        if (before.equals(after)) return;
+        if (GalleryPlugin.sameArt(before, after)) return;
         invalidate(painting);
         changes.put(player.getUniqueId(), new Change(painting.getUniqueId(), before, after));
     }
@@ -35,7 +35,7 @@ final class PaintingUndo {
         }
         Change change = changes.get(player.getUniqueId());
         if (change == null || !painting.isValid() || !change.painting().equals(painting.getUniqueId())
-                || !change.after().equals(painting.getArt())) {
+                || !GalleryPlugin.sameArt(change.after(), painting.getArt())) {
             plugin.lang().send(player, "undo-empty");
             return false;
         }

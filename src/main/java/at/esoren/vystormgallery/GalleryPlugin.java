@@ -341,6 +341,9 @@ public final class GalleryPlugin implements Listener {
         return Set.copyOf(keys);
     }
 
+    /** Art is an enum on 1.20.6 and an interface later; a direct equals call is compiled for one of the two and fails on the other. */
+    static boolean sameArt(Art a, Art b) { return java.util.Objects.equals(a, b); }
+
     static Registry<Art> arts() { return PaintingCompat.access().arts(); }
 
     static Cycle.Variant variant(Art art) { return new Cycle.Variant(((org.bukkit.Keyed) art).getKey().toString(), PaintingCompat.access().width(art), PaintingCompat.access().height(art)); }
@@ -409,7 +412,7 @@ public final class GalleryPlugin implements Listener {
                 || !PaintingSight.hits(player, painting, maxDistance)
                 || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) { sessions.remove(player.getUniqueId()); return; }
         event.setCancelled(true);
-        if (!painting.getArt().equals(session.last())) { sessions.remove(player.getUniqueId()); return; }
+        if (!sameArt(painting.getArt(), session.last())) { sessions.remove(player.getUniqueId()); return; }
         flip(player, painting, direction, true);
         sessions.put(player.getUniqueId(), new Session(session.painting(), System.currentTimeMillis(), session.original(), painting.getArt()));
     }
@@ -494,7 +497,7 @@ public final class GalleryPlugin implements Listener {
         org.bukkit.NamespacedKey storedKey = stored == null ? null : org.bukkit.NamespacedKey.fromString(stored);
         Art art = storedKey == null ? null : arts().get(storedKey); // a malformed stored key counts as an empty brush
         if (art == null) { core.compat().platform().sendActionBar(player, lang.component(player, "brush-empty")); return; }
-        if (art.equals(painting.getArt()) || !lock.check(player, painting)) return;
+        if (sameArt(art, painting.getArt()) || !lock.check(player, painting)) return;
         if (!apply(player, painting, art)) core.compat().platform().sendActionBar(player, lang.component(player, "does-not-fit", "art", title(art)));
     }
 
@@ -517,7 +520,7 @@ public final class GalleryPlugin implements Listener {
         Registry<Art> registry = arts();
         for (Cycle.Variant next : list) {
             Art art = registry.get(org.bukkit.NamespacedKey.fromString(next.key()));
-            if (art != null && !art.equals(painting.getArt()) && apply(player, painting, art)) return;
+            if (art != null && !sameArt(art, painting.getArt()) && apply(player, painting, art)) return;
         }
         core.compat().platform().sendActionBar(player, lang.component(player, "no-options"));
     }
@@ -783,7 +786,7 @@ public final class GalleryPlugin implements Listener {
         for (int tries = 1; tries <= list.size(); tries++) {
             Cycle.Variant next = list.get(Cycle.step(index, list.size(), tries));
             Art art = registry.get(org.bukkit.NamespacedKey.fromString(next.key()));
-            if (art == null || art.equals(currentArt) || !painting.setArt(art, false)) continue;
+            if (art == null || sameArt(art, currentArt) || !painting.setArt(art, false)) continue;
             undo.invalidate(painting);
             if (playSound) painting.getWorld().playSound(painting.getLocation(), Sound.ENTITY_PAINTING_PLACE, 0.4f, Cycle.pitch(PaintingCompat.access().width(art) * PaintingCompat.access().height(art)));
             return;
@@ -838,7 +841,7 @@ public final class GalleryPlugin implements Listener {
         Art art = offered ? arts().get(org.bukkit.NamespacedKey.fromString(key)) : null;
         if (art == null) { lang.send(player, "unknown-motif", "name", name); return; }
         if (!lock.check(player, painting)) return;
-        if (art.equals(painting.getArt())) { core.compat().platform().sendActionBar(player, lang.component(player, "kept", "art", title(art))); return; }
+        if (sameArt(art, painting.getArt())) { core.compat().platform().sendActionBar(player, lang.component(player, "kept", "art", title(art))); return; }
         if (!apply(player, painting, art)) core.compat().platform().sendActionBar(player, lang.component(player, "does-not-fit", "art", title(art)));
     }
 
@@ -852,8 +855,8 @@ public final class GalleryPlugin implements Listener {
         if (!(entity instanceof Painting painting) || !painting.isValid() || art == null) { player.closeInventory(); return; }
         if (painting.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance) { player.closeInventory(); lang.send(player, "ended"); return; }
         if (!flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, player, painting.getLocation())) return;
-        if (!art.equals(painting.getArt()) && !lock.check(player, painting)) return;
-        if (art.equals(painting.getArt()) || apply(player, painting, art)) player.closeInventory();
+        if (!sameArt(art, painting.getArt()) && !lock.check(player, painting)) return;
+        if (sameArt(art, painting.getArt()) || apply(player, painting, art)) player.closeInventory();
         else core.compat().platform().sendActionBar(player, lang.component(player, "does-not-fit", "art", title(art)));
     }
 
@@ -874,7 +877,7 @@ public final class GalleryPlugin implements Listener {
         for (int tries = 1; tries < list.size(); tries++) {
             Cycle.Variant next = list.get(Cycle.step(index, list.size(), direction * tries));
             Art art = registry.get(org.bukkit.NamespacedKey.fromString(next.key()));
-            if (art == null || art.equals(currentArt)) continue;
+            if (art == null || sameArt(art, currentArt)) continue;
             if (apply(player, painting, art, preview)) return;
         }
         core.compat().platform().sendActionBar(player, lang.component(player, "no-options"));
@@ -1013,7 +1016,7 @@ public final class GalleryPlugin implements Listener {
             Painting painting = session == null ? null : panelPainting(p, session.painting());
             if (painting == null || !on(Feature.SCROLL) || !PaintingSight.hits(p, painting, maxDistance)
                     || System.currentTimeMillis() - session.lastActive() > timeoutMillis
-                    || !painting.getArt().equals(session.last()) || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, p, painting.getLocation())
+                    || !sameArt(painting.getArt(), session.last()) || !flags.allowedOrTell(GalleryFlags.Key.CHANGE_PAINTINGS, p, painting.getLocation())
                     || !lock.check(p, painting) || !mayInteract(p, painting) || !offered(painting, session.original()) || !painting.setArt(session.original(), false)) {
                 lang.send(p, "ended"); return;
             }
