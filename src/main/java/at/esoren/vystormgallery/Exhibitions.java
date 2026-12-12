@@ -22,6 +22,12 @@ final class Exhibitions implements Listener {
         plugin.lang().send(p, "exhibitions.result-" + r.name().toLowerCase(Locale.ROOT),
                 "exhibitions", Integer.toString(data.maxPerOwner()), "paintings", Integer.toString(data.maxPaintings()));
     }
+    /** Creates an exhibition; a refused name is followed by the name rule, so the player sees what to change. */
+    private void create(Player p, String name) {
+        ExhibitionStore.Result outcome = data.create(p.getUniqueId(), name);
+        result(p, outcome);
+        if (outcome == ExhibitionStore.Result.INVALID) plugin.lang().send(p, "exhibitions.name-prompt");
+    }
     private void prompt(Player p, String key, String value, Consumer<String> callback) {
         p.closeInventory(); core.dialogs().prompt(plugin.owner, p, plugin.lang().ref("exhibitions.title"), plugin.lang().ref("exhibitions." + key), value,
                 text -> { if (allowed(p)) callback.accept(text); }, () -> {}, this::allowed);
@@ -56,7 +62,8 @@ final class Exhibitions implements Listener {
             case "quiet" -> { plugin.tours().quiet(p); return; }
         }
         if (args[0].equalsIgnoreCase("stop-tour")) { if (!plugin.tours().stop(p)) plugin.lang().send(p, "exhibitions.tour-none"); return; }
-        if (args[0].equalsIgnoreCase("create") && args.length == 2) { result(p, data.create(p.getUniqueId(), args[1])); list(p, 0); return; }
+        // Everything after "create" is the name, so a name with a space gets the name rule instead of "not found".
+        if (args[0].equalsIgnoreCase("create") && args.length >= 2) { create(p, input.strip().substring(args[0].length()).strip()); list(p, 0); return; }
         if (args.length < 2) { plugin.lang().send(p, "exhibitions.usage"); return; }
         boolean tour = args[0].equalsIgnoreCase("tour");
         if (tour || args[0].equalsIgnoreCase("open")) {
@@ -135,7 +142,7 @@ final class Exhibitions implements Listener {
         }
         h.set(47, item(Material.SPYGLASS, plugin.lang().component(p, filter.label(p))), this::filter);
         if (plugin.tours().touring(p)) h.set(50, item(p, Material.COMPASS, "end-tour"), who -> { plugin.tours().stop(who); list(who, at); });
-        h.set(49, item(p, Material.WRITABLE_BOOK, "create"), who -> prompt(who, "name-prompt", "", name -> { result(who, data.create(who.getUniqueId(), name)); list(who, 0); }));
+        h.set(49, item(p, Material.WRITABLE_BOOK, "create"), who -> prompt(who, "name-prompt", "", name -> { create(who, name); list(who, 0); }));
         if (at > 0) h.set(45, item(p, Material.ARROW, "previous"), who -> list(who, at - 1));
         if ((at + 1) * 45 < entries.size()) h.set(53, item(p, Material.ARROW, "next"), who -> list(who, at + 1));
         p.openInventory(h.inventory);

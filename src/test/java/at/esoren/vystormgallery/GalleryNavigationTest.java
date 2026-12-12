@@ -97,6 +97,30 @@ class GalleryNavigationTest {
         verify(store).publish(owner, id, false);
     }
 
+    @Test void createWithASpaceInTheNameExplainsTheNameRuleInsteadOfNotFound() {
+        doNothing().when(shows).list(player, 0);
+        when(store.create(viewer, "My Show")).thenReturn(ExhibitionStore.Result.INVALID);
+        when(store.create(viewer, "Lake")).thenReturn(ExhibitionStore.Result.SAVED);
+        shows.command(player, "create  My Show ");
+        verify(store).create(viewer, "My Show");
+        verify(store, never()).own(any(), any());
+        verify(lang).send(eq(player), eq("exhibitions.result-invalid"), any(Object[].class));
+        verify(lang, never()).send(eq(player), eq("exhibitions.result-missing"), any(Object[].class));
+        verify(lang).send(player, "exhibitions.name-prompt");
+        shows.command(player, "create Lake");
+        verify(store).create(viewer, "Lake");
+        verify(lang).send(eq(player), eq("exhibitions.result-saved"), any(Object[].class));
+        verify(lang, times(1)).send(player, "exhibitions.name-prompt");
+    }
+
+    @Test void theRealNameRuleRefusesSpacesButAcceptsLettersOfEveryScript(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        var real = new ExhibitionStore(dir.resolve("exhibitions.yml"), java.util.logging.Logger.getAnonymousLogger(),
+                Vystorm.vystorm_core._coreMethods.dataStorage.AtomicFilesInterface.DEFAULT);
+        assertEquals(ExhibitionStore.Result.INVALID, real.create(viewer, "My Show"));
+        assertEquals(ExhibitionStore.Result.SAVED, real.create(viewer, "Выставка"));
+        assertEquals(ExhibitionStore.Result.SAVED, real.create(viewer, "画展"));
+    }
+
     @Test void selectedStopCaptionRechecksMembershipAndOwnershipOnSubmit() {
         GuidedTours tours = mock(GuidedTours.class);
         when(plugin.tours()).thenReturn(tours);

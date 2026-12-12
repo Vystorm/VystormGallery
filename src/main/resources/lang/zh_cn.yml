@@ -193,7 +193,7 @@ exhibitions:
   remove-hint: "点击编辑说明，按住 Shift 点击移除。"
   previous: "上一页"
   next: "下一页"
-  name-prompt: "画展名称：1–24个英文字母、数字、_或-"
+  name-prompt: "画展名称：1–24个字母、数字、_或-"
   title: "画展"
   description: "将画作组成展览并为喜爱的展览投票。"
   create: "创建画展"

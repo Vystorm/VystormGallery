@@ -1,3 +1,8 @@
+## 1.24.5 — 2026-12-12
+
+- `/vgallery exhibitions create` with a space in the name now says the name is not allowed and shows the name rule (letters, numbers, _ or -), instead of "Exhibition not found". The chest menu shows the same rule after a refused name.
+- Russian and Chinese: the exhibition name hint no longer claims only Latin letters are allowed; names in any alphabet work.
+
 ## 1.24.4
 
 - Requires Vystorm Core again (the no-Core Lite mode was removed).
