@@ -25,8 +25,8 @@ final class ExhibitionPanel {
         void open(Player player, UUID exhibition);
         void tour(Player player, UUID exhibition);
     }
-    private final Map<UUID, String> selected = new HashMap<>();
-    private final Map<UUID, Integer> pages = new HashMap<>();
+    private final Map<UUID, String> selected = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Integer> pages = java.util.Collections.synchronizedMap(new HashMap<>());
     void forget(UUID player) { selected.remove(player); pages.remove(player); }
     private Ui.Change<String> select(PanelContext ctx, UUID exhibition, Actions actions) {
         return (a, key) -> {

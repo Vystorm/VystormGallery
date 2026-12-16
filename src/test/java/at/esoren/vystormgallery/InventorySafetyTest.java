@@ -19,7 +19,7 @@ class InventorySafetyTest {
         GalleryPlugin plugin = GalleryTestPlugin.mockFullMode();
         TaskGroup tasks = mock(TaskGroup.class); when(plugin.tasks()).thenReturn(tasks);
         List<Runnable> queued = new ArrayList<>();
-        doAnswer(i -> { queued.add(i.getArgument(1)); return null; }).when(tasks).later(eq(1L), any());
+        doAnswer(i -> { queued.add(i.getArgument(2)); return null; }).when(tasks).entityLater(any(), eq(1L), any());
         Player player = mock(Player.class);
         when(player.getUniqueId()).thenReturn(UUID.randomUUID()); when(player.isOnline()).thenReturn(true);
         when(player.hasPermission(anyString())).thenReturn(true);

@@ -4,7 +4,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /** Bukkit entry point. Checks the Core version and starts the Core-backed implementation. */
 public final class GalleryBootstrap extends JavaPlugin {
-    static final String MIN_CORE = "0.66.0";
+    static final String MIN_CORE = "0.88.0";
     private Object delegate;
     private Runnable disable;
 

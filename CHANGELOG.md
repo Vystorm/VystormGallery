@@ -1,3 +1,9 @@
+## 1.25.0 — 2026-12-16
+
+- Slideshows never cause a lag spike: at most `slideshow.max-changes-per-second` paintings (20 by default, 0 = no limit) change per second on the whole server; the others follow in the next second, longest waiting first.
+- Runs on Folia: menus, scrolling, slideshows, guided tours, exhibitions and painting work there; every painting and every player is handled by the thread of its part of the world. On Folia slideshow paintings are picked up when their chunk loads (no scan of all worlds at start).
+- Requires Vystorm Core 0.88.0 or newer. Update Core before you update this plugin.
+
 ## 1.24.6 — 2026-12-12
 
 - Minecraft 1.20.6 only: changing paintings works again. Scrolling through the motifs, `/vgallery random`, `/vgallery undo`, the painting brush, slideshows and the choice in the motif menu stopped with an error.

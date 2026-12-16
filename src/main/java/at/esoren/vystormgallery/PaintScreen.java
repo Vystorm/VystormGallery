@@ -37,7 +37,7 @@ final class PaintScreen {
     private final API core;
     private final PaintFeature paint;
     private final Lang lang;
-    private final Map<UUID, Editor> editors = new HashMap<>();
+    private final Map<UUID, Editor> editors = new java.util.concurrent.ConcurrentHashMap<>();
     private org.bukkit.scheduler.BukkitTask ticker;
 
     private final class Editor {
@@ -160,15 +160,18 @@ final class PaintScreen {
             Player player = Bukkit.getPlayer(editor.player);
             Artwork artwork = paint.store.get(editor.artwork);
             if (player == null || artwork == null || editor.session == null || !editor.session.isOpen()) { close(editor); continue; }
-            if (editor.pen.down()) {
-                editor.pen.idle(now); // no pointer between clicks: only the end of the stroke
-                if (!editor.pen.down()) { editor.dirty = true; paint.screenChanged(player, artwork); }
-            }
-            if (!editor.mapsChecked && now - editor.opened > 40) {
-                editor.mapsChecked = true;
-                if (!editor.session.showsMap("canvas")) lang.send(player, "paint.screen-no-maps");
-            }
-            if (editor.dirty && PaintFeature.elapsed(now, editor.lastSent, paint.previewTicks())) send(editor, false);
+            GalleryPlugin.onThread(plugin, player, () -> { // the painter's thread (Folia)
+                if (editor.closed) return;
+                if (editor.pen.down()) {
+                    editor.pen.idle(now); // no pointer between clicks: only the end of the stroke
+                    if (!editor.pen.down()) { editor.dirty = true; paint.screenChanged(player, artwork); }
+                }
+                if (!editor.mapsChecked && now - editor.opened > 40) {
+                    editor.mapsChecked = true;
+                    if (!editor.session.showsMap("canvas")) lang.send(player, "paint.screen-no-maps");
+                }
+                if (editor.dirty && PaintFeature.elapsed(now, editor.lastSent, paint.previewTicks())) send(editor, false);
+            });
         }
         if (editors.isEmpty() && ticker != null) { ticker.cancel(); ticker = null; }
     }

@@ -52,7 +52,7 @@ public final class GalleryPlugin implements Listener {
 
     private record Session(UUID painting, long lastActive, Art original, Art last) {}
 
-    private final Map<UUID, Session> sessions = new HashMap<>();
+    private final Map<UUID, Session> sessions = new java.util.concurrent.ConcurrentHashMap<>();
     private final PaintingUndo undo = new PaintingUndo();
     /** The Core hub; set first thing in onEnable. */
     GalleryFlags flags = GalleryFlags.NONE;
@@ -440,7 +440,7 @@ public final class GalleryPlugin implements Listener {
         if (!selectOnPlace && !albumEnabled()) return;
         Player player = event.getPlayer();
         if (!player.hasPermission("vystormgallery.use")) return;
-        tasks.later(1L, () -> {
+        tasks.entityLater(player, 1L, () -> { // on the player's thread (Folia)
             if (!painting.isValid() || !player.isOnline()) return;
             discover(player, painting.getArt());
             if (!selectOnPlace || player.getPersistentDataContainer().has(new org.bukkit.NamespacedKey(owner, "skip-auto-select"))) return;
@@ -535,7 +535,7 @@ public final class GalleryPlugin implements Listener {
         Artwork target = paint.reportable(player);
         if (target != null) buttons.add(new DialogButton(lang.component(player, "qol.report", "name", target.name, "artist", target.artistName),
                 (p, r) -> paint.askReport(p, target)));
-        buttons.add(new DialogButton(Component.text("/vmenu"), (p, r) -> p.performCommand("vmenu")));
+        buttons.add(new DialogButton(Component.text("/vmenu"), (p, r) -> { if (tasks != null) tasks.command(p, "vmenu"); else p.performCommand("vmenu"); }));
         core.dialogs().open(owner, player, new DialogRequest(lang.component(player, "qol.hub"),
                 List.of(), List.of(), buttons, p -> p.isOnline() && enabled(this, Feature.GALLERY) && p.hasPermission("vystormgallery.use"), () -> {}, lang.plain(player, "album.close"), 1));
     }
@@ -659,13 +659,13 @@ public final class GalleryPlugin implements Listener {
                 return;
             }
             case "playlist" -> {
-                tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, 0); });
+                tasks.entityLater(player, 1L, () -> { if (player.isOnline() && painting.isValid()) openPlaylistChest(player, painting, 0); });
                 return;
             }
             case "lock" -> lock.toggle(player, painting);
             default -> slideshow.click(player, painting, right);
         }
-        tasks.later(1L, () -> { if (player.isOnline() && painting.isValid()) openMenu(player, painting, page); });
+        tasks.entityLater(player, 1L, () -> { if (player.isOnline() && painting.isValid()) openMenu(player, painting, page); });
     }
 
     /** The playlist chest of the motif menu (1.21.0); without playlists it closes with the command's answer. */
@@ -847,6 +847,22 @@ public final class GalleryPlugin implements Listener {
 
     TaskGroup tasks() { return tasks; }
 
+    // ---- threads (Folia: one thread per region; on Paper everything stays on the main thread) ----
+
+    /** Work about a player or entity on its thread: right away on Paper or without tasks; false when it is gone. */
+    static boolean onThread(GalleryPlugin plugin, Entity entity, Runnable work) {
+        TaskGroup group = plugin == null ? null : plugin.tasks();
+        if (group == null || !TaskGroup.regionThreaded()) { work.run(); return true; }
+        return group.runFor(entity, work);
+    }
+
+    /** Every online player, on Folia each on his own thread. */
+    static void eachPlayer(GalleryPlugin plugin, java.util.function.Consumer<Player> work) {
+        TaskGroup group = plugin == null ? null : plugin.tasks();
+        if (group != null && TaskGroup.regionThreaded()) { if (plugin.owner.isEnabled()) group.eachPlayer(work); return; }
+        for (Player player : List.copyOf(org.bukkit.Bukkit.getOnlinePlayers())) work.accept(player);
+    }
+
     /** Called by the motif menu. */
     void choose(Player player, UUID paintingId, String key) {
         if (off(player, Feature.MOTIF_MENU)) return;
@@ -979,7 +995,9 @@ public final class GalleryPlugin implements Listener {
             for (String command : owner.getConfig().getStringList("album.reward-commands")) {
                 String line = command.replace("{player}", player.getName()).replace("{size}", size).strip();
                 if (line.startsWith("/")) line = line.substring(1);
-                if (!line.isEmpty()) owner.getServer().dispatchCommand(owner.getServer().getConsoleSender(), line);
+                if (line.isEmpty()) continue;
+                if (tasks != null) tasks.console(line); // through Core: the global thread on Folia
+                else owner.getServer().dispatchCommand(owner.getServer().getConsoleSender(), line);
             }
             lang.send(player, "album.rewarded", "size", size, "xp", xp);
         }
@@ -996,16 +1014,19 @@ public final class GalleryPlugin implements Listener {
     /** Release the wheel on the first tick the player loses sight of the selected painting. */
     void tick() {
         long now = System.currentTimeMillis();
-        sessions.entrySet().removeIf(entry -> {
+        for (Map.Entry<UUID, Session> entry : List.copyOf(sessions.entrySet())) {
             Player player = owner.getServer().getPlayer(entry.getKey());
-            if (player == null) return true;
-            Entity entity = core.compat().platform().getEntity(player.getWorld(), entry.getValue().painting());
-            boolean ended = !(entity instanceof Painting painting) || !entity.isValid() || now - entry.getValue().lastActive() > timeoutMillis
-                    || entity.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance
-                    || !PaintingSight.hits(player, painting, maxDistance);
-            if (ended) core.compat().platform().sendActionBar(player, lang.component(player, "ended"));
-            return ended;
-        });
+            if (player == null) { sessions.remove(entry.getKey(), entry.getValue()); continue; }
+            // the painting is near the player: checked on his thread (Folia)
+            onThread(this, player, () -> {
+                Session session = entry.getValue();
+                Entity entity = core.compat().platform().getEntity(player.getWorld(), session.painting());
+                boolean ended = !(entity instanceof Painting painting) || !entity.isValid() || now - session.lastActive() > timeoutMillis
+                        || entity.getLocation().distanceSquared(player.getLocation()) > maxDistance * maxDistance
+                        || !PaintingSight.hits(player, painting, maxDistance);
+                if (ended && sessions.remove(entry.getKey(), session)) core.compat().platform().sendActionBar(player, lang.component(player, "ended"));
+            });
+        }
     }
 
     /** The command logic with English ids ({@code "slideshow", "off"}); every node of the Core tree ends here. */

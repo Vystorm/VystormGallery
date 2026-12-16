@@ -130,7 +130,7 @@ final class PlaylistMenu implements InventoryHolder {
             if (action == null) return;
             Inventory clicked = event.getClickedInventory();
             // Never change inventories inside the click event: act one tick later, and only if the menu is still open.
-            plugin.tasks().later(1L, () -> {
+            plugin.tasks().entityLater(player, 1L, () -> {
                 if (!player.isOnline() || compat.inventory().top(player.getOpenInventory()) != clicked) return;
                 plugin.playlistClick(player, menu.painting(), action[0], action[1], menu.page());
             });

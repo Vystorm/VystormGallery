@@ -37,7 +37,7 @@ final class ArtworkStore {
     final Set<String> pendingActions = new LinkedHashSet<>();
     private final java.util.concurrent.ConcurrentLinkedQueue<UUID> savedPixels = new java.util.concurrent.ConcurrentLinkedQueue<>();
     UUID nextSaved() { return savedPixels.poll(); }
-    boolean indexPending() { return indexPending; }
+    synchronized boolean indexPending() { return indexPending; }
     private int perPlayer = DEFAULT_PER_PLAYER, total = DEFAULT_TOTAL, previewMap = -1;
 
     /** @param writer runs the file writes in order (one background thread on the server, the caller's thread in tests) */
@@ -47,11 +47,11 @@ final class ArtworkStore {
         this.log = log; this.files = files; this.writer = writer;
     }
 
-    void palette(PaintPalette server) { if (server != null) palette = server; }
-    PaintPalette palette() { return palette; }
+    synchronized void palette(PaintPalette server) { if (server != null) palette = server; }
+    synchronized PaintPalette palette() { return palette; }
 
     /** Reads the index; a broken file makes the store read-only (kept aside by Core, nothing is saved over it). */
-    void load() {
+    synchronized void load() {
         artworks.clear(); byMap.clear(); bans.clear(); readOnly = false; previewMap = -1;
         YamlConfiguration yaml = files.readYaml(index, log);
         if (yaml == null) { readOnly = true; return; }
@@ -82,7 +82,7 @@ final class ArtworkStore {
         }
     }
 
-    void reloadRepaired() { if (readOnly && Files.isRegularFile(index)) load(); }
+    synchronized void reloadRepaired() { if (readOnly && Files.isRegularFile(index)) load(); }
 
     private static Artwork decode(String key, ConfigurationSection a) {
         UUID id = UUID.fromString(key), artist = UUID.fromString(a.getString("artist", ""));
@@ -106,18 +106,18 @@ final class ArtworkStore {
         return artwork;
     }
 
-    boolean readOnly() { return readOnly; }
+    synchronized boolean readOnly() { return readOnly; }
 
-    void limits(int maxPerPlayer, int maxTotal) { perPlayer = Math.clamp(maxPerPlayer, 1, CEILING); total = Math.clamp(maxTotal, 1, CEILING); }
-    int perPlayer() { return perPlayer; }
-    int total() { return total; }
+    synchronized void limits(int maxPerPlayer, int maxTotal) { perPlayer = Math.clamp(maxPerPlayer, 1, CEILING); total = Math.clamp(maxTotal, 1, CEILING); }
+    synchronized int perPlayer() { return perPlayer; }
+    synchronized int total() { return total; }
 
-    Collection<Artwork> all() { return List.copyOf(artworks.values()); }
-    Artwork get(UUID id) { return id == null ? null : artworks.get(id); }
-    Artwork byMap(int mapId) { return byMap.get(mapId); }
-    Set<Integer> mapIds() { return Set.copyOf(byMap.keySet()); }
+    synchronized Collection<Artwork> all() { return List.copyOf(artworks.values()); }
+    synchronized Artwork get(UUID id) { return id == null ? null : artworks.get(id); }
+    synchronized Artwork byMap(int mapId) { return byMap.get(mapId); }
+    synchronized Set<Integer> mapIds() { return Set.copyOf(byMap.keySet()); }
 
-    List<Artwork> byArtist(UUID artist) {
+    synchronized List<Artwork> byArtist(UUID artist) {
         List<Artwork> own = new ArrayList<>();
         for (Artwork a : artworks.values()) if (a.artist.equals(artist)) own.add(a);
         own.sort(Comparator.comparingLong((Artwork a) -> a.created));
@@ -125,7 +125,7 @@ final class ArtworkStore {
     }
 
     /** An artwork by its full id or the first characters of it (at least 4, unique). */
-    Artwork find(String idOrPrefix) {
+    synchronized Artwork find(String idOrPrefix) {
         if (idOrPrefix == null || idOrPrefix.length() < 4) return null;
         String wanted = idOrPrefix.toLowerCase(Locale.ROOT);
         Artwork found = null;
@@ -134,20 +134,20 @@ final class ArtworkStore {
     }
 
     /** Moderation order: most reports first, then newest. */
-    List<Artwork> review() {
+    synchronized List<Artwork> review() {
         List<Artwork> list = new ArrayList<>(artworks.values());
         list.sort(Comparator.comparingInt((Artwork a) -> a.reports.size()).reversed().thenComparing(Comparator.comparingLong((Artwork a) -> a.changed).reversed()));
         return list;
     }
 
-    List<Artwork> queue(boolean approvals) {
+    synchronized List<Artwork> queue(boolean approvals) {
         return artworks.values().stream().filter(a -> approvals ? !a.approved && a.submitted : !a.reports.isEmpty())
                 .sorted(Comparator.comparingLong(a -> approvals ? a.changed : a.reports.values().iterator().next().at())).toList();
     }
 
     // ---- changes ----
 
-    Outcome create(UUID artist, String artistName, String name, boolean unlimited, long now) {
+    synchronized Outcome create(UUID artist, String artistName, String name, boolean unlimited, long now) {
         if (readOnly) return new Outcome(Result.UNAVAILABLE, null);
         if (bans.containsKey(artist)) return new Outcome(Result.BANNED, null);
         String clean = name == null ? "" : name.strip();
@@ -162,7 +162,7 @@ final class ArtworkStore {
     }
 
     /** Binds the artwork to its Bukkit map id (once, when its map is created). */
-    Result bind(Artwork artwork, int mapId) {
+    synchronized Result bind(Artwork artwork, int mapId) {
         if (readOnly || artwork == null || artworks.get(artwork.id) != artwork) return Result.UNAVAILABLE;
         Artwork other = byMap.get(mapId);
         if (other != null && other != artwork) return Result.DUPLICATE;
@@ -172,7 +172,7 @@ final class ArtworkStore {
         return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
-    Result rename(Artwork artwork, String name) {
+    synchronized Result rename(Artwork artwork, String name) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         String clean = name == null ? "" : name.strip();
@@ -182,17 +182,17 @@ final class ArtworkStore {
     }
 
     /** Saves after the caller changed flags (hidden, locked, copy, approved). */
-    Result flags(Artwork artwork) {
+    synchronized Result flags(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
-    Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now) {
+    synchronized Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now) {
         return report(artwork, reporter, reporterName, reason, now, false);
     }
 
-    Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now, boolean published) {
+    synchronized Result report(Artwork artwork, UUID reporter, String reporterName, String reason, long now, boolean published) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         String text = reason == null ? "" : reason.strip();
@@ -211,7 +211,7 @@ final class ArtworkStore {
         return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
-    boolean persistCurrent(Artwork art) {
+    synchronized boolean persistCurrent(Artwork art) {
         if (art.keepFile || readOnly) return false;
         // Publication must follow any older pixel writes already queued for this work.
         writePixels(art);
@@ -219,7 +219,7 @@ final class ArtworkStore {
         return !art.unsaved;
     }
 
-    boolean publishPixels(Artwork art) {
+    synchronized boolean publishPixels(Artwork art) {
         PaintCanvas current = pixels(art);
         if (art.keepFile) return false;
         try {
@@ -232,7 +232,7 @@ final class ArtworkStore {
         } catch (IOException failure) { log.warning("Approved revision not saved: " + failure.getMessage()); return false; }
     }
 
-    PaintCanvas publishedPixels(Artwork art) {
+    synchronized PaintCanvas publishedPixels(Artwork art) {
         if (art == null || !art.publishedSnapshot) return null;
         if (art.publishedPicture == null) try {
             art.publishedPicture = new PaintCanvas(ArtworkPng.read(Files.readAllBytes(folder.resolve("approved").resolve(art.id + ".png")), palette), PaintPalette.WHITE);
@@ -240,7 +240,7 @@ final class ArtworkStore {
         return art.publishedPicture;
     }
 
-    PaintCanvas reviewPixels(Artwork artwork) {
+    synchronized PaintCanvas reviewPixels(Artwork artwork) {
         if (artwork == null) return null;
         if (artwork.reports.isEmpty()) return pixels(artwork);
         return reviewPixels(artwork, artwork.reports.keySet().iterator().next());
@@ -250,7 +250,7 @@ final class ArtworkStore {
         return folder.resolve("reported").resolve(artwork.id.toString()).resolve(reporter + ".png");
     }
 
-    PaintCanvas reviewPixels(Artwork artwork, UUID reporter) {
+    synchronized PaintCanvas reviewPixels(Artwork artwork, UUID reporter) {
         if (artwork == null || !artwork.reports.containsKey(reporter)) return null;
         Path snapshot = reportFile(artwork, reporter);
         if (!artwork.reports.get(reporter).snapshot()) return pixels(artwork); // reports made before snapshots were introduced
@@ -260,7 +260,7 @@ final class ArtworkStore {
         });
     }
 
-    Result clearReports(Artwork artwork) {
+    synchronized Result clearReports(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         var reporters = Set.copyOf(artwork.reports.keySet());
@@ -276,7 +276,7 @@ final class ArtworkStore {
      * Removes the artwork from the index; its PNG is moved to {@code artworks/deleted/} (an admin can bring it back or
      * remove it). Copies hanging in frames show an empty canvas.
      */
-    Result delete(Artwork artwork) {
+    synchronized Result delete(Artwork artwork) {
         if (readOnly) return Result.UNAVAILABLE;
         if (artwork == null || artworks.get(artwork.id) != artwork) return Result.MISSING;
         Path archive = folder.resolve("deleted");
@@ -306,7 +306,7 @@ final class ArtworkStore {
         return Result.SAVED;
     }
 
-    List<String> archived(String prefix) {
+    synchronized List<String> archived(String prefix) {
         Path archive = folder.resolve("deleted");
         if (!Files.isDirectory(archive)) return List.of();
         try (var files = Files.list(archive)) {
@@ -315,7 +315,7 @@ final class ArtworkStore {
         } catch (IOException failure) { return List.of(); }
     }
 
-    Result restore(UUID id) {
+    synchronized Result restore(UUID id) {
         if (readOnly || artworks.containsKey(id)) return Result.UNAVAILABLE;
         Path archive = folder.resolve("deleted");
         try {
@@ -337,10 +337,10 @@ final class ArtworkStore {
         }
     }
 
-    Ban ban(UUID player) { return bans.get(player); }
-    Collection<Ban> bans() { return List.copyOf(bans.values()); }
+    synchronized Ban ban(UUID player) { return bans.get(player); }
+    synchronized Collection<Ban> bans() { return List.copyOf(bans.values()); }
 
-    Result ban(UUID player, String name, String reason, String by, long now) {
+    synchronized Result ban(UUID player, String name, String reason, String by, long now) {
         if (readOnly) return Result.UNAVAILABLE;
         String text = reason == null ? "" : reason.strip();
         if (!ExhibitionStore.text(text, REASON_LENGTH, true)) return Result.INVALID;
@@ -348,21 +348,21 @@ final class ArtworkStore {
         return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
-    Result unban(UUID player) {
+    synchronized Result unban(UUID player) {
         if (readOnly) return Result.UNAVAILABLE;
         if (bans.remove(player) == null) return Result.MISSING;
         return saveIndex() ? Result.SAVED : Result.PENDING;
     }
 
-    int previewMap() { return previewMap; }
-    void previewMap(int mapId) { previewMap = mapId; saveIndex(); }
+    synchronized int previewMap() { return previewMap; }
+    synchronized void previewMap(int mapId) { previewMap = mapId; saveIndex(); }
 
     // ---- pixels ----
 
     Path pixelFile(Artwork artwork) { return folder.resolve(artwork.id + ".png"); }
 
     /** Loads the pixels once (a blank canvas when there is no file; a broken file is kept aside). Server thread. */
-    PaintCanvas pixels(Artwork artwork) {
+    synchronized PaintCanvas pixels(Artwork artwork) {
         if (artwork.loaded()) return artwork.canvas();
         Path file = pixelFile(artwork);
         PaintCanvas canvas = new PaintCanvas(PaintPalette.WHITE);
@@ -388,7 +388,7 @@ final class ArtworkStore {
     }
 
     /** Encode on the server thread and clear the dirty revision after its atomic write completes. */
-    void savePixels(Artwork artwork) { if (writePixels(artwork)) saveIndex(); }
+    synchronized void savePixels(Artwork artwork) { if (writePixels(artwork)) saveIndex(); }
 
     private boolean writePixels(Artwork artwork) {
         if (readOnly || artwork.keepFile || !artwork.loaded() || !artwork.unsaved || artwork.queuedRevision == artwork.revision || artworks.get(artwork.id) != artwork) return false;
@@ -414,7 +414,7 @@ final class ArtworkStore {
     }
 
     /** Saves every artwork with unsaved pixels. */
-    void saveAll() {
+    synchronized void saveAll() {
         boolean any = false;
         for (Artwork artwork : List.copyOf(artworks.values())) if (artwork.unsaved) any |= writePixels(artwork);
         if (any || indexPending) saveIndex();

@@ -21,7 +21,7 @@ final class PaintPanels {
     private final API core;
     private final PaintFeature paint;
     private final Panels panels;
-    private final Map<UUID, String> selected = new HashMap<>(), reviewed = new HashMap<>();
+    private final Map<UUID, String> selected = java.util.Collections.synchronizedMap(new HashMap<>()), reviewed = java.util.Collections.synchronizedMap(new HashMap<>());
 
     private PaintPanels(GalleryPlugin plugin, API core, PaintFeature paint) {
         this.plugin = plugin; this.core = core; this.paint = paint;

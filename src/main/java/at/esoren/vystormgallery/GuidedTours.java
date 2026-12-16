@@ -25,7 +25,7 @@ final class GuidedTours implements Listener {
     private static final long TIMEOUT = 30 * 60_000L;
 
     record Tour(UUID exhibition, int stop, long started, boolean skipped) {}
-    private final Map<UUID, Location> lastGuidance = new HashMap<>();
+    private final Map<UUID, Location> lastGuidance = java.util.Collections.synchronizedMap(new HashMap<>());
     private final org.bukkit.NamespacedKey checkpoint, quiet;
 
     /** Index of the stop the visitor reaches at {@code distanceSquared}, or the same stop when still on the way. */
@@ -35,10 +35,10 @@ final class GuidedTours implements Listener {
     private final AtomicFilesInterface files;
     private final ExhibitionStore data;
     private final Path file;
-    private final Map<UUID, Tour> tours = new HashMap<>();
+    private final Map<UUID, Tour> tours = java.util.Collections.synchronizedMap(new HashMap<>());
     private record Stop(UUID show, UUID painting) {}
-    private final Map<Stop, String> captions = new HashMap<>();
-    private final Map<UUID, Set<UUID>> finished = new HashMap<>();
+    private final Map<Stop, String> captions = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Set<UUID>> finished = java.util.Collections.synchronizedMap(new HashMap<>());
 
     /** @param files Core's file part, {@code api.data().files()} */
     GuidedTours(GalleryPlugin plugin, AtomicFilesInterface files, ExhibitionStore data, Path file) {
@@ -69,7 +69,7 @@ final class GuidedTours implements Listener {
         }
         var f = y.getConfigurationSection("finished");
         if (f != null) for (String key : f.getKeys(false)) try {
-            Set<UUID> players = new HashSet<>();
+            Set<UUID> players = java.util.concurrent.ConcurrentHashMap.newKeySet();
             for (String id : f.getStringList(key)) players.add(UUID.fromString(id));
             finished.put(UUID.fromString(key), players);
         } catch (IllegalArgumentException ignored) { /* damaged row */ }
@@ -165,7 +165,7 @@ final class GuidedTours implements Listener {
         if (!enabled()) { endAll(); return; }
         for (UUID id : List.copyOf(tours.keySet())) {
             Player player = Bukkit.getPlayer(id);
-            if (player != null) visit(player, false, false);
+            if (player != null) GalleryPlugin.onThread(plugin, player, () -> visit(player, false, false)); // his thread (Folia)
         }
     }
 
@@ -228,7 +228,7 @@ final class GuidedTours implements Listener {
         plugin.lang().send(player, "exhibitions.tour-done", "title", e.title());
         int xp = Math.clamp(plugin.owner.getConfig().getInt("tours.reward-xp", 50), 0, 10_000);
         if (skipped || xp <= 0 || e.owner().equals(player.getUniqueId())) return;
-        Set<UUID> done = finished.computeIfAbsent(e.id(), k -> new HashSet<>());
+        Set<UUID> done = finished.computeIfAbsent(e.id(), k -> java.util.concurrent.ConcurrentHashMap.newKeySet());
         if (!done.add(player.getUniqueId())) return;
         if (!save()) { done.remove(player.getUniqueId()); return; }
         player.giveExp(xp);

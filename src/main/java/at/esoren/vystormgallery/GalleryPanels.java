@@ -18,8 +18,8 @@ final class GalleryPanels {
     private final Panels panels;
     private final MotifPanel motifs = new MotifPanel();
     private final ExhibitionPanel browser = new ExhibitionPanel(), detail = new ExhibitionPanel();
-    private final Map<UUID, Target> paintings = new HashMap<>(), shows = new HashMap<>();
-    private final Map<UUID, Integer> browserPages = new HashMap<>();
+    private final Map<UUID, Target> paintings = java.util.Collections.synchronizedMap(new HashMap<>()), shows = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Integer> browserPages = java.util.Collections.synchronizedMap(new HashMap<>());
 
     private GalleryPanels(GalleryPlugin plugin, API core, Exhibitions exhibitions, ExhibitionStore store) {
         this.plugin = plugin; this.core = core; this.exhibitions = exhibitions; this.store = store; panels = core.gui().panels().of(plugin.owner);

@@ -10,7 +10,7 @@ import Vystorm.vystorm_core.API;
 
 /** Keeps each viewer's search across page turns and both renderers, until cleared or disconnected. */
 final class BrowserFilter {
-    private final Map<UUID, String> queries = new HashMap<>();
+    private final Map<UUID, String> queries = java.util.Collections.synchronizedMap(new HashMap<>());
 
     void forget(UUID viewer) { queries.remove(viewer); }
     boolean active(Player p) { return queries.containsKey(p.getUniqueId()); }

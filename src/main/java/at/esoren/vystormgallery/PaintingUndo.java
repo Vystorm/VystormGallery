@@ -12,7 +12,7 @@ import org.bukkit.entity.Player;
 final class PaintingUndo {
     private record Change(UUID painting, Art before, Art after) {}
 
-    private final Map<UUID, Change> changes = new HashMap<>();
+    private final Map<UUID, Change> changes = java.util.Collections.synchronizedMap(new HashMap<>());
 
     void remember(Player player, Painting painting, Art before, Art after) {
         if (GalleryPlugin.sameArt(before, after)) return;

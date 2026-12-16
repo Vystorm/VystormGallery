@@ -95,6 +95,9 @@ slideshow:
   shuffle: false
   # Paintings only change while a player is within this many blocks.
   player-range: 32
+  # At most this many slideshow paintings change per second on the whole server (0 = no limit). The others wait for
+  # the next second, longest waiting first, so many slideshows never cause a lag spike.
+  max-changes-per-second: 20
   sound: false
   playlists:
     # Saved motif orders per painting (/vgallery playlist). Off: the command is switched off and slideshows use the

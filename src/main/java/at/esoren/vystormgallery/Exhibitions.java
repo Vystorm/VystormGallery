@@ -249,7 +249,7 @@ final class Exhibitions implements Listener {
         int slot = event.getSlot();
         boolean shift = event.isShiftClick();
         // Never change inventories inside the click event: act one tick later, and only if this menu is still open.
-        plugin.tasks().later(1L, () -> {
+        plugin.tasks().entityLater(p, 1L, () -> {
             if (!p.isOnline() || core.compat().inventory().top(p.getOpenInventory()) != h.inventory) return;
             act(p, h, slot, shift);
         });

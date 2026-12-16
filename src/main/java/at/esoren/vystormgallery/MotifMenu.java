@@ -131,7 +131,7 @@ final class MotifMenu implements InventoryHolder {
             boolean shift = event.isShiftClick(), right = event.isRightClick();
             org.bukkit.inventory.Inventory clicked = event.getClickedInventory();
             // Never change inventories inside the click event: act one tick later, and only if the menu is still open.
-            plugin.tasks().later(1L, () -> {
+            plugin.tasks().entityLater(player, 1L, () -> {
                 if (!player.isOnline() || compat.inventory().top(player.getOpenInventory()) != clicked) return;
                 act(player, menu, slot, shift, right);
             });
@@ -152,7 +152,7 @@ final class MotifMenu implements InventoryHolder {
 
         /** Next tick, because opening an inventory inside its own click event is not allowed. */
         private void turn(Player player, MotifMenu menu, int page) {
-            plugin.tasks().later(1L, () -> {
+            plugin.tasks().entityLater(player, 1L, () -> {
                 if (compat.platform().getEntity(player.getWorld(), menu.painting) instanceof Painting painting && painting.isValid()) {
                     if (menu.changePicker) plugin.changeChest(player, painting, plugin.fittingMotifs(player, painting), page);
                     else plugin.openMenu(player, painting, page);

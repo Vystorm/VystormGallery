@@ -92,9 +92,9 @@ final class PaintFeature implements Listener {
     final PaintMenus menus;
     private final ExecutorService writer;
     private final org.bukkit.NamespacedKey brushPreferences;
-    private final Map<UUID, Painter> painters = new HashMap<>();
-    private final Set<UUID> blockedRecipes = new HashSet<>();
-    private final Set<UUID> active = new LinkedHashSet<>();
+    private final Map<UUID, Painter> painters = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<UUID> blockedRecipes = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<UUID> active = java.util.Collections.synchronizedSet(new LinkedHashSet<>());
     private TaskGroup tasks;
     /** Online players by id (a seam for server checks with stand-in players). */
     java.util.function.Function<UUID, Player> online = Bukkit::getPlayer;
@@ -163,7 +163,7 @@ final class PaintFeature implements Listener {
                 if (a == null || a.unsaved || a.persistedRevision != a.revision || store.indexPending()) continue;
                 Player artist = online.apply(a.artist);
                 Painter editing = painters.get(a.artist);
-                if (artist != null && (editing == null || !editing.pen.down())) actionBar(artist, lang.component(artist, "paint.result-saved").append(Component.text(" · " + a.name)));
+                if (artist != null && (editing == null || !editing.pen.down())) GalleryPlugin.onThread(plugin, artist, () -> actionBar(artist, lang.component(artist, "paint.result-saved").append(Component.text(" · " + a.name))));
             }
         });
         plugin.owner.getServer().getPluginManager().registerEvents(this, plugin.owner);
@@ -219,7 +219,7 @@ final class PaintFeature implements Listener {
         });
     }
 
-    private void activate(Painter painter) {
+    private synchronized void activate(Painter painter) {
         painter.lastActive = now();
         if (active.add(painter.id) && ticker == null) ticker = tasks.timer(1L, 1L, this::tickPainters);
     }
@@ -231,8 +231,8 @@ final class PaintFeature implements Listener {
         stopTicker();
     }
 
-    private void stopTicker() {
-        if (ticker != null) { ticker.cancel(); ticker = null; }
+    private synchronized void stopTicker() {
+        if (ticker != null && active.isEmpty()) { ticker.cancel(); ticker = null; }
     }
 
     /** Once per server tick while someone paints. */
@@ -242,6 +242,15 @@ final class PaintFeature implements Listener {
             Player player = online.apply(id);
             Painter painter = painters.get(id);
             if (player == null || painter == null || !on()) { active.remove(id); if (painter != null) painter.pen.end(); continue; }
+            // the look ray and the frames around the painter: on his thread (Folia)
+            GalleryPlugin.onThread(plugin, player, () -> tickPainter(id, player, painter, now));
+        }
+        if (now - lastAutosave >= autosaveTicks) { lastAutosave = now; store.saveAll(); }
+        if (active.isEmpty()) { stopTicker(); store.saveAll(); }
+    }
+
+    private void tickPainter(UUID id, Player player, Painter painter, long now) {
+        {
             if (painter.pen.down()) {
                 if (!items.isBrush(player.getInventory().getItemInMainHand())) painter.pen.end();
                 else {
@@ -261,8 +270,6 @@ final class PaintFeature implements Listener {
             if (painter.pen.down()) painter.lastActive = now;
             else if (now - painter.lastActive > IDLE) { active.remove(id); flush(player, painter, true); }
         }
-        if (now - lastAutosave >= autosaveTicks) { lastAutosave = now; store.saveAll(); }
-        if (active.isEmpty()) { stopTicker(); store.saveAll(); }
     }
 
     /** Sends what changed: the rectangle into the map (everyone), the whole map to the painter at most every few ticks. */
@@ -939,9 +946,11 @@ final class PaintFeature implements Listener {
         if (artwork.reports.size() > 1) return;
         plugin.owner.getLogger().info("Artwork report: " + player.getName() + " reported " + artwork.shortId() + " \"" + artwork.name + "\" by "
                 + artwork.artistName + (reason == null || reason.isBlank() ? "" : ": " + reason.strip()) + " (" + artwork.reports.size() + " reports)");
-        for (Player online : Bukkit.getOnlinePlayers())
+        int reports = artwork.reports.size();
+        GalleryPlugin.eachPlayer(plugin, online -> { // each on his own thread (Folia)
             if (moderator(online)) lang.send(online, "paint.report-notice", "name", artwork.name, "artist", artwork.artistName,
-                    "reporter", player.getName(), "count", artwork.reports.size(), "id", artwork.shortId());
+                    "reporter", player.getName(), "count", reports, "id", artwork.shortId());
+        });
     }
 
     void confirmDeletion(Player p, Artwork artwork) {

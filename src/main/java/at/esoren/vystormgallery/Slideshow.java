@@ -21,17 +21,20 @@ import org.bukkit.persistence.PersistentDataType;
  * Slideshow paintings: a painting that shows the next fitting motif every few seconds. The interval is stored on the
  * painting itself (persistent data), so slideshows keep running after restarts and chunk reloads without a data file.
  * Only paintings in loaded chunks are tracked, and they only change while a player is within {@code player-range}.
+ * At most {@code max-changes-per-second} paintings change per second (0 = no limit): the rest wait for the next second,
+ * oldest first, so a big gallery of slideshows never makes one tick heavy.
  */
 final class Slideshow implements Listener {
     private final GalleryPlugin plugin;
     private final Vystorm.vystorm_core.compat.PlatformCompatInterface platform;
     private final NamespacedKey key, intervalKey;
     /** Loaded slideshow paintings → time of their next change. */
-    private final Map<UUID, Long> due = new HashMap<>();
+    private final Map<UUID, Long> due = java.util.Collections.synchronizedMap(new HashMap<>());
     private boolean enabled = true, sameSize = true, shuffle, sound;
     private int defaultSeconds = 30, minSeconds = 5, maxSeconds = 3600;
     private List<Integer> intervals = List.of(10, 30, 60, 300);
     private double range = 32;
+    private int budget = 20;
 
     Slideshow(GalleryPlugin plugin, Vystorm.vystorm_core.compat.PlatformCompatInterface platform) {
         this.plugin = plugin;
@@ -54,6 +57,7 @@ final class Slideshow implements Listener {
         sound = config.getBoolean("sound", false);
         double playerRange = config.getDouble("player-range", 32);
         range = Double.isFinite(playerRange) ? Math.max(1, playerRange) : 32;
+        budget = Math.max(0, config.getInt("max-changes-per-second", 20));
         // A lower max-seconds after a reload applies to slideshows that are already waiting, not only to new ones.
         long now = System.currentTimeMillis();
         for (var entry : due.entrySet()) {
@@ -87,6 +91,8 @@ final class Slideshow implements Listener {
 
     /** Picks up slideshow paintings that are already loaded (plugin start, {@code /reload}). */
     void scan() {
+        // Folia: no scan of every world (not allowed there); paintings are picked up when their chunk loads
+        if (Vystorm.vystorm_core.schedule.TaskGroup.regionThreaded()) return;
         for (World world : plugin.owner.getServer().getWorlds()) for (Painting painting : world.getEntitiesByClass(Painting.class)) track(painting);
     }
 
@@ -149,22 +155,44 @@ final class Slideshow implements Listener {
                 ? "paint.slide-candidates" : "paint.slide-paused", "count", alternatives);
     }
 
-    /** Runs every second: shows the next motif on every due slideshow painting that a player can see. */
+    /** Runs every second: shows the next motif on due slideshow paintings that a player can see, within the budget. */
     void tick() {
         if (!enabled || due.isEmpty()) return;
         long now = System.currentTimeMillis();
-        for (Map.Entry<UUID, Long> entry : new ArrayList<>(due.entrySet())) {
-            if (now < entry.getValue()) continue;
+        int left = budget <= 0 ? Integer.MAX_VALUE : budget;
+        boolean folia = Vystorm.vystorm_core.schedule.TaskGroup.regionThreaded();
+        for (Map.Entry<UUID, Long> entry : dueFirst(due, now)) {
+            if (left <= 0) break; // the rest stay due and go first next second
             Entity entity = plugin.owner.getServer().getEntity(entry.getKey());
-            int seconds = entity instanceof Painting painting && painting.isValid() ? seconds(painting) : 0;
-            if (seconds <= 0) { due.remove(entry.getKey()); continue; }
-            due.put(entry.getKey(), now + seconds * 1000L);
-            Painting painting = (Painting) entity;
-            if (platform.getNearbyPlayers(painting.getLocation(), range).isEmpty()) continue;
-            if (!plugin.flags.allowed(GalleryFlags.Key.SLIDESHOWS, painting.getLocation())) continue;
-            plugin.advance(painting, sameSize ? Cycle.Mode.SAME_SIZE : null, shuffle, sound);
+            if (!(entity instanceof Painting painting)) { due.remove(entry.getKey()); continue; }
+            if (!folia) { if (advance(painting, entry.getKey(), now)) left--; continue; }
+            // Folia: the painting changes on the thread of its region; every one handed out counts against the budget
+            due.put(entry.getKey(), now + minSeconds * 1000L);
+            GalleryPlugin.onThread(plugin, painting, () -> advance(painting, entry.getKey(), now));
+            left--;
         }
     }
+
+    /** The next motif of one due painting; false when it was not changed (no viewer near, protected, stopped). */
+    private boolean advance(Painting painting, UUID id, long now) {
+        int seconds = painting.isValid() ? seconds(painting) : 0;
+        if (seconds <= 0) { due.remove(id); return false; }
+        due.put(id, now + seconds * 1000L);
+        if (platform.getNearbyPlayers(painting.getLocation(), range).isEmpty()) return false;
+        if (!plugin.flags.allowed(GalleryFlags.Key.SLIDESHOWS, painting.getLocation())) return false;
+        plugin.advance(painting, sameSize ? Cycle.Mode.SAME_SIZE : null, shuffle, sound);
+        return true;
+    }
+
+    /** Due entries (time reached), the longest waiting first. */
+    static List<Map.Entry<UUID, Long>> dueFirst(Map<UUID, Long> due, long now) {
+        List<Map.Entry<UUID, Long>> ready = new ArrayList<>();
+        synchronized (due) { for (Map.Entry<UUID, Long> entry : due.entrySet()) if (now >= entry.getValue()) ready.add(Map.entry(entry.getKey(), entry.getValue())); }
+        ready.sort(Map.Entry.comparingByValue());
+        return ready;
+    }
+
+    int budget() { return budget; }
 
     void clear() { due.clear(); }
 }

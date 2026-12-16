@@ -32,9 +32,9 @@ final class PaintMenus implements Listener {
     private final GalleryPlugin plugin;
     private final API core;
     private final PaintFeature paint;
-    private final Map<UUID, Artwork> toolsTargets = new HashMap<>();
-    private final Map<UUID, Boolean> queues = new HashMap<>();
-    private final Map<UUID, Integer> colourPages = new HashMap<>();
+    private final Map<UUID, Artwork> toolsTargets = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Boolean> queues = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Integer> colourPages = java.util.Collections.synchronizedMap(new HashMap<>());
 
     PaintMenus(GalleryPlugin plugin, API core, PaintFeature paint) { this.plugin = plugin; this.core = core; this.paint = paint; }
 
@@ -314,7 +314,7 @@ final class PaintMenus implements Listener {
         Consumer<Player> action = h.actions.get(event.getSlot());
         if (action == null) return;
         // never change inventories inside the click event: one tick later, and only while this menu is still open
-        plugin.tasks().later(1L, () -> {
+        plugin.tasks().entityLater(p, 1L, () -> {
             if (!p.isOnline() || core.compat().inventory().top(p.getOpenInventory()) != h.inventory) return;
             action.accept(p);
         });

@@ -28,7 +28,7 @@ final class ArtworkMaps {
     private final ArtworkStore store;
     private final Predicate<Player> moderator;
     private final BooleanSupplier approvalRequired;
-    private final Map<Integer, ArtworkRenderer> renderers = new HashMap<>();
+    private final Map<Integer, ArtworkRenderer> renderers = new java.util.concurrent.ConcurrentHashMap<>();
     private PreviewRenderer preview;
 
     ArtworkMaps(ArtworkStore store, Predicate<Player> moderator, BooleanSupplier approvalRequired) {
@@ -194,7 +194,7 @@ final class ArtworkMaps {
         private record State(UUID viewer, Shown shown, int version) {}
         private final ArtworkMaps maps;
         private final UUID artwork;
-        private final Map<MapCanvas, State> canvases = new WeakHashMap<>();
+        private final Map<MapCanvas, State> canvases = java.util.Collections.synchronizedMap(new WeakHashMap<>());
 
         ArtworkRenderer(ArtworkMaps maps, UUID artwork, boolean contextual) {
             super(contextual);
@@ -230,8 +230,8 @@ final class ArtworkMaps {
     static final class PreviewRenderer extends MapRenderer {
         private final ArtworkMaps maps;
         private record Selection(UUID art, UUID reporter) {}
-        private final Map<UUID, Selection> chosen = new HashMap<>();
-        private final Map<MapCanvas, int[]> drawn = new WeakHashMap<>();
+        private final Map<UUID, Selection> chosen = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<MapCanvas, int[]> drawn = java.util.Collections.synchronizedMap(new WeakHashMap<>());
 
         PreviewRenderer(ArtworkMaps maps) { super(true); this.maps = maps; }
 

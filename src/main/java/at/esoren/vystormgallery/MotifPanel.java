@@ -46,9 +46,9 @@ final class MotifPanel {
         Result interval(Player player, UUID painting);
         Result seconds(Player player, UUID painting, int value);
     }
-    private final Map<UUID, String> selected = new HashMap<>();
-    private final Map<UUID, Integer> pages = new HashMap<>();
-    private final Map<UUID, String> listed = new HashMap<>();
+    private final Map<UUID, String> selected = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, Integer> pages = java.util.Collections.synchronizedMap(new HashMap<>());
+    private final Map<UUID, String> listed = java.util.Collections.synchronizedMap(new HashMap<>());
 
     void forget(UUID player) { selected.remove(player); pages.remove(player); listed.remove(player); }
     void firstPage(UUID player) { forget(player); pages.put(player, 0); }
