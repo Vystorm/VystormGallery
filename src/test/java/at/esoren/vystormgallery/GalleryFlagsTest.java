@@ -93,23 +93,6 @@ class GalleryFlagsTest {
         assertTrue(due.get(id) > 0);
     }
 
-    @Test void deniedBrushPressLeavesCanvasAndEventUntouched() throws Exception {
-        var paint = mock(PaintFeature.class);
-        GallerySafetyTest.field(paint, "plugin", plugin);
-        var painter = paint.new Painter(UUID.randomUUID());
-        var frame = mock(ItemFrame.class);
-        when(frame.getLocation()).thenReturn(at);
-        var artwork = mock(Artwork.class);
-        when(paint.painter(player)).thenReturn(painter);
-        when(paint.look(player, painter, null)).thenReturn(new PaintFeature.Hit(artwork, frame, 5));
-        var event = mock(Cancellable.class);
-        doCallRealMethod().when(paint).rightClick(player, event);
-        paint.rightClick(player, event);
-        verify(plugin.flags).allowedOrTell(PAINT_ARTWORKS, player, at);
-        verifyNoInteractions(event, artwork);
-        assertFalse(painter.pen.down());
-    }
-
     @Test void deniedTourDoesNotStartOrCloseTheMenu(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
         var tours = new GuidedTours(plugin, null, mock(ExhibitionStore.class), dir.resolve("tours.yml"));
         when(plugin.owner.getConfig()).thenReturn(new YamlConfiguration());

@@ -602,3 +602,5 @@ qol:
   filter: "Filtra per nome"
   clear-filter: "Cancella filtro"
   filter-prompt: "Inserisci parte del nome"
+  autoselect-status: "/vgallery autoselect · {state}"
+  quiet-status: "/vgallery exhibitions quiet · {state}"

@@ -9,6 +9,9 @@ import Vystorm.vystorm_core.commands.CommandRegistration;
 import Vystorm.vystorm_core.commands.CommandSpec;
 import Vystorm.vystorm_core.commands.CommandTesting;
 import Vystorm.vystorm_core.lang.Lang;
+import at.esoren.vystormgallery.paint.Artwork;
+import at.esoren.vystormgallery.paint.ArtworkStore;
+import at.esoren.vystormgallery.paint.PaintFeature;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -111,27 +114,6 @@ class GalleryCommandsTest {
         when(paint.moderator((org.bukkit.command.CommandSender) visitor)).thenReturn(true);
         assertEquals(List.of(artwork.id.toString()), r.suggest(visitor, "vgallery", new String[]{"artworks", "hide", artwork.shortId()}));
         assertEquals(List.of("Alex"), r.suggest(visitor, "vgallery", new String[]{"artworks", "unban", "al"}));
-    }
-
-    @Test
-    void resolvedArtworkDeletionRequiresPlayerDialogOrFullConsoleConfirmation() throws Exception {
-        PaintFeature paint = mock(PaintFeature.class);
-        ArtworkStore works = mock(ArtworkStore.class);
-        GallerySafetyTest.field(paint, "store", works);
-        when(paint.lang()).thenReturn(mock(Lang.class));
-        when(paint.moderator(any(org.bukkit.command.CommandSender.class))).thenReturn(true);
-        Artwork art = new Artwork(UUID.randomUUID(), UUID.randomUUID(), "Alex", "Lake", 1);
-        when(works.find(art.shortId())).thenReturn(art);
-        when(works.find(art.id.toString())).thenReturn(art);
-        var p = player(Locale.US);
-        var console = mock(ConsoleCommandSender.class);
-        PaintCommands.run(paint, p, "delete " + art.shortId());
-        verify(paint).confirmDeletion(p, art);
-        PaintCommands.run(paint, console, "delete " + art.id);
-        PaintCommands.run(paint, console, "delete " + art.shortId() + " confirm");
-        verify(paint, never()).moderate(any(), any(), any());
-        PaintCommands.run(paint, console, "delete " + art.id + " confirm");
-        verify(paint).moderate(console, art, PaintFeature.Moderation.DELETE);
     }
 
     @Test

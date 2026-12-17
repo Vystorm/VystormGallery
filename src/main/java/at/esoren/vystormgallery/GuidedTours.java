@@ -138,7 +138,7 @@ final class GuidedTours implements Listener {
         var settings = player.getPersistentDataContainer();
         if (settings.has(quiet)) settings.remove(quiet); else settings.set(quiet, org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
         lastGuidance.remove(player.getUniqueId());
-        player.sendMessage("/vgallery exhibitions quiet · " + (settings.has(quiet) ? "✓" : "✗"));
+        player.sendMessage(plugin.lang().plain(player, "qol.quiet-status", "state", settings.has(quiet) ? "✓" : "✗"));
     }
 
     private Tour stopTracking(Player player) {

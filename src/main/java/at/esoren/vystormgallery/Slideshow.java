@@ -92,7 +92,7 @@ final class Slideshow implements Listener {
     /** Picks up slideshow paintings that are already loaded (plugin start, {@code /reload}). */
     void scan() {
         // Folia: no scan of every world (not allowed there); paintings are picked up when their chunk loads
-        if (Vystorm.vystorm_core.schedule.TaskGroup.regionThreaded()) return;
+        if (GalleryPlugin.regionThreaded(plugin)) return;
         for (World world : plugin.owner.getServer().getWorlds()) for (Painting painting : world.getEntitiesByClass(Painting.class)) track(painting);
     }
 
@@ -160,7 +160,7 @@ final class Slideshow implements Listener {
         if (!enabled || due.isEmpty()) return;
         long now = System.currentTimeMillis();
         int left = budget <= 0 ? Integer.MAX_VALUE : budget;
-        boolean folia = Vystorm.vystorm_core.schedule.TaskGroup.regionThreaded();
+        boolean folia = GalleryPlugin.regionThreaded(plugin);
         for (Map.Entry<UUID, Long> entry : dueFirst(due, now)) {
             if (left <= 0) break; // the rest stay due and go first next second
             Entity entity = plugin.owner.getServer().getEntity(entry.getKey());

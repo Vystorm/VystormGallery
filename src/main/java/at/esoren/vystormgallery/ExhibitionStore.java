@@ -6,8 +6,12 @@ import java.util.*;
 import java.util.logging.Logger;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-/** Exhibition metadata only; the actual paintings retain their original locks and world ownership. */
-final class ExhibitionStore {
+/**
+ * Exhibition metadata only; the actual paintings retain their original locks and world ownership.
+ * <p>
+ * Internal, not API: public only for its text rule, which the artwork store shares.
+ */
+public final class ExhibitionStore {
     record PaintingRef(UUID entity, UUID world, int x, int y, int z, String motif) {}
     record Exhibition(UUID id, UUID owner, String name, String title, String description, boolean published,
                       List<PaintingRef> paintings, Set<UUID> votes) {
@@ -69,7 +73,7 @@ final class ExhibitionStore {
         if (raw instanceof Long l && l >= Integer.MIN_VALUE && l <= Integer.MAX_VALUE) return (int) (long) l;
         throw new IllegalArgumentException("invalid coordinate " + raw);
     }
-    static boolean text(String value, int max, boolean empty) {
+    public static boolean text(String value, int max, boolean empty) {
         return value != null && (empty || !value.isBlank()) && value.codePointCount(0, value.length()) <= max
                 && value.codePoints().noneMatch(c -> Character.isISOControl(c) || c == 0xa7 || c == 0x2028 || c == 0x2029);
     }

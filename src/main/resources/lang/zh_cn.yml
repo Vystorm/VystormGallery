@@ -606,3 +606,5 @@ qol:
   filter: "按名称筛选"
   clear-filter: "清除筛选"
   filter-prompt: "输入部分名称"
+  autoselect-status: "/vgallery autoselect · {state}"
+  quiet-status: "/vgallery exhibitions quiet · {state}"

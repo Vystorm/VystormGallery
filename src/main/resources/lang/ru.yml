@@ -600,3 +600,5 @@ qol:
   filter: "Фильтр по имени"
   clear-filter: "Сбросить фильтр"
   filter-prompt: "Введите часть имени"
+  autoselect-status: "/vgallery autoselect · {state}"
+  quiet-status: "/vgallery exhibitions quiet · {state}"

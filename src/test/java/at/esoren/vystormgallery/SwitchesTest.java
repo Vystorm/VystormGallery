@@ -419,4 +419,15 @@ class SwitchesTest {
         assertEquals("/   ", testing.resolve(player, text));
     }
 
+    @Test
+    void givenPaintingSwitches_whenPaintingIsOff_thenItsSubSwitchesAreOffAndApprovalShipsOff() {
+        Feature.Switches defaults = Feature.Switches.read(null);
+        assertTrue(defaults.on(Feature.PAINTING));
+        assertTrue(defaults.on(Feature.PAINT_REPORTS));
+        assertFalse(defaults.on(Feature.PAINT_APPROVAL));
+        Feature.Switches off = Feature.Switches.without(Feature.PAINTING);
+        for (Feature sub : List.of(Feature.PAINT_REPORTS, Feature.PAINT_PROTECT, Feature.PAINT_SCREEN, Feature.PAINT_APPROVAL)) assertFalse(off.on(sub), sub.name());
+        assertFalse(Feature.Switches.without(Feature.GALLERY).on(Feature.PAINTING));
+        assertEquals(Set.of(Feature.PAINT_APPROVAL), Feature.Switches.without().off());
+    }
 }

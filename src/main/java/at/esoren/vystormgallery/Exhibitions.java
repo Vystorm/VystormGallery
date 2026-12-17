@@ -1,6 +1,7 @@
 package at.esoren.vystormgallery;
 
 import Vystorm.vystorm_core.API;
+import at.esoren.vystormgallery.paint.Artwork;
 import java.util.*;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;

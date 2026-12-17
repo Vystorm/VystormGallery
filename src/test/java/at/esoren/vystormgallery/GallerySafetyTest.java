@@ -16,7 +16,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class GallerySafetyTest {
+public class GallerySafetyTest {
     @BeforeAll static void initializeArtRegistry() throws Exception {
         PaintingUndoTest.initializeArtRegistry();
     }
@@ -29,7 +29,7 @@ class GallerySafetyTest {
     Registry<Art> registry;
     Map<UUID, Object> sessions;
 
-    static void field(Object target, String name, Object value) throws Exception {
+    public static void field(Object target, String name, Object value) throws Exception {
         var field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
         field.set(target, value);

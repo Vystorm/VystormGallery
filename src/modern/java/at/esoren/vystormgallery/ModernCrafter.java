@@ -1,5 +1,6 @@
 package at.esoren.vystormgallery;
 
+import at.esoren.vystormgallery.paint.PaintFeature;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;

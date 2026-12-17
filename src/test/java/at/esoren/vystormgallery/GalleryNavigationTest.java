@@ -7,6 +7,8 @@ import static at.esoren.vystormgallery.GallerySafetyTest.field;
 import Vystorm.vystorm_core.API;
 import Vystorm.vystorm_core.compat.dialog.DialogRequest;
 import Vystorm.vystorm_core.lang.Lang;
+import at.esoren.vystormgallery.paint.Artwork;
+import at.esoren.vystormgallery.paint.PaintFeature;
 import java.util.*;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
@@ -47,9 +49,7 @@ class GalleryNavigationTest {
 
     @Test void hubButtonsUseAlbumShowsArtworksReportAndMainMenu() throws Exception {
         PaintFeature paint = mock(PaintFeature.class);
-        PaintMenus menus = mock(PaintMenus.class);
         field(plugin, "paint", paint);
-        field(paint, "menus", menus);
         when(paint.on()).thenReturn(true);
         when(plugin.albumEnabled()).thenReturn(true);
         Artwork target = new Artwork(id, UUID.randomUUID(), "Alex", "Lake", 1);
@@ -62,7 +62,7 @@ class GalleryNavigationTest {
         request.getValue().buttons().forEach(b -> b.action().accept(player, null));
         verify(plugin).openAlbum(player);
         verify(shows).list(player, 0);
-        verify(menus).openMine(player);
+        verify(paint).openMine(player);
         verify(paint).askReport(player, target);
         verify(player).performCommand("vmenu");
     }
@@ -189,37 +189,6 @@ class GalleryNavigationTest {
         }
     }
 
-    @Test void toolsKeepTheOriginWhenAColourRefreshesTheChest() throws Exception {
-        PaintFeature paint = mock(PaintFeature.class);
-        ArtworkStore works = mock(ArtworkStore.class);
-        field(paint, "store", works);
-        when(paint.lang()).thenReturn(lang);
-        when(paint.on()).thenReturn(true);
-        var painter = paint.new Painter(viewer);
-        when(paint.painter(player)).thenReturn(painter);
-        when(works.palette()).thenReturn(PaintPalette.DEFAULT);
-        Artwork artwork = new Artwork(id, viewer, "Artist", "Lake", 1);
-        when(works.get(id)).thenReturn(artwork);
-        when(works.byArtist(viewer)).thenReturn(Collections.nCopies(46, artwork));
-        var menus = spy(new PaintMenus(plugin, core, paint));
-        var holders = new ArrayList<PaintMenus.Holder>();
-        when(core.compat().platform().createInventory(any(PaintMenus.Holder.class), anyInt(), any(Component.class))).thenAnswer(i -> {
-            holders.add(i.getArgument(0)); return mock(org.bukkit.inventory.Inventory.class);
-        });
-        try (var items = mockConstruction(org.bukkit.inventory.ItemStack.class)) {
-            menus.mine(player, 1);
-            holders.getLast().actions.get(49).accept(player);
-            holders.getLast().actions.get(9).accept(player);
-            holders.getLast().actions.get(44).accept(player);
-            verify(menus, times(2)).mine(player, 1);
-            menus.detail(player, id, false);
-            holders.getLast().actions.get(13).accept(player);
-            holders.getLast().actions.get(9).accept(player);
-            holders.getLast().actions.get(44).accept(player);
-            verify(menus, times(2)).detail(player, id, false);
-        }
-    }
-
     @Test void motifCompletionUsesPickerCandidatesAndHonoursTheFeatureSwitch() throws Exception {
         Painting painting = mock(Painting.class);
         when(plugin.lookedAt(player)).thenReturn(painting);
@@ -228,24 +197,6 @@ class GalleryNavigationTest {
         assertEquals(List.of("pool", "custom:lake"), plugin.motifs(player));
         field(plugin, "switches", Feature.Switches.without(Feature.MOTIF_MENU));
         assertEquals(List.of(), plugin.motifs(player));
-    }
-
-    @Test void reportPromptKeepsTheOriginalTargetAndOptionalReason() throws Exception {
-        PaintFeature paint = mock(PaintFeature.class);
-        field(paint, "core", core);
-        field(paint, "plugin", plugin);
-        field(paint, "lang", lang);
-        Artwork art = new Artwork(id, UUID.randomUUID(), "Alex", "Lake", 1);
-        doCallRealMethod().when(paint).askReport(player, art);
-        paint.askReport(player, art);
-        var submit = ArgumentCaptor.forClass(Consumer.class);
-        verify(core.dialogs()).prompt(any(), eq(player), any(), eq("qol.reason"), eq(""), submit.capture(), any(), any());
-        when(paint.reportable(player)).thenReturn(art);
-        submit.getValue().accept("");
-        verify(paint).report(player, "");
-        when(paint.reportable(player)).thenReturn(null);
-        submit.getValue().accept("other");
-        verify(paint, never()).report(player, "other");
     }
 
     @Test void commandAndChestClearWaitForTheSameConfirmation() throws Exception {

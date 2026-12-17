@@ -1,3 +1,8 @@
+## 1.25.1 — 2026-12-17
+
+- Inside: the code is split into smaller parts by feature, the way Vystorm Core is. Commands, permissions, configs and saved data stay exactly the same.
+- Requires Vystorm Core 0.88.0 or newer.
+
 ## 1.25.0 — 2026-12-16
 
 - Slideshows never cause a lag spike: at most `slideshow.max-changes-per-second` paintings (20 by default, 0 = no limit) change per second on the whole server; the others follow in the next second, longest waiting first.

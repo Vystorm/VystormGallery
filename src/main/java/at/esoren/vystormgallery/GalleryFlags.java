@@ -8,7 +8,11 @@ import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
-interface GalleryFlags {
+/**
+ * Area flags of the gallery through Core's region service ({@link #NONE} without one). Server thread only (on Folia
+ * the thread of the location concerned). Internal, not API: public only so that the paint package can check them.
+ */
+public interface GalleryFlags {
     enum Key {
         CHANGE_PAINTINGS("change-paintings"), PAINTING_LOCK("painting-lock"), SLIDESHOWS("slideshows"),
         PAINT_ARTWORKS("paint-artworks"), GUIDED_TOURS("guided-tours");

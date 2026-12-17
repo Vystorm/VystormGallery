@@ -10,8 +10,10 @@ import org.bukkit.configuration.ConfigurationSection;
  * Every feature of the plugin with its on/off key in config.yml. All are on by default (except
  * {@code painting.require-approval}), so a config written before a key existed behaves as before. The description shown in {@code /vadmin features} is the language key
  * {@code switches.<id>} (see {@link #description()}). Keys that existed before 1.18.0 keep their names.
+ * <p>
+ * Immutable; any thread. Internal, not API: public only so that the paint package can name its switches.
  */
-enum Feature {
+public enum Feature {
     /** Master switch: no painting reacts, no menu, slideshow or tour runs, commands except reload are off. */
     GALLERY("gallery.enabled"),
     SCROLL("scroll-mode.enabled"),
@@ -57,7 +59,7 @@ enum Feature {
     PAINT_APPROVAL("painting.require-approval", false, PAINTING),
     PAINT_FRAME_MAP("painting.empty-map-in-frame", true, PAINTING);
 
-    final String path;
+    public final String path;
     /** The value when the key is missing from config.yml. */
     final boolean defaultOn;
     /** A switch this one needs (besides gallery.enabled), or null. */
