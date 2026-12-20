@@ -198,8 +198,8 @@ exhibitions:
   private: "Bozza privata"
   title-prompt: "Titolo della mostra (massimo 64 caratteri)"
   description-prompt: "Descrizione (massimo 240 caratteri)"
-  loaded: "Dipinto attualmente caricato"
-  unloaded: "Dipinto non caricato o rimosso; informazioni salvate"
+  loaded: "Caricato"
+  unloaded: "Non caricato"
   view-hint: "Visita queste coordinate per vedere l’originale"
   back: "Torna alle mostre"
   add: "Aggiungi il dipinto che stai guardando"
@@ -285,6 +285,7 @@ panel:
   random-desc: "Appende un motivo casuale adatto alla parete."
   undo: "Annulla"
   undo-desc: "Riporta il motivo di prima dell'ultima modifica."
+  more: "Altro"
 switches:
   album-rewards: "Assegna i premi configurati per i gruppi di motivi completati"
   gallery: "L'intero plugin: quadri, menu, presentazioni e visite"
@@ -594,6 +595,7 @@ area-flag:
 qol:
   hub: "Galleria"
   hub-lore: "Apri album, mostre e opere"
+  all-menus: "Tutti i menu"
   report: "Segnala {name} di {artist}"
   reason: "Motivo (facoltativo)"
   remove: "Rimuovere {motif} in {x}, {y}, {z}? Tutti i voti saranno azzerati. Una mostra vuota diventa privata."

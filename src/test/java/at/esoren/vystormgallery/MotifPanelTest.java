@@ -25,6 +25,16 @@ class MotifPanelTest {
         assertFalse(PanelTesting.find(settings, "slideshow").has("confirm"));
     }
 
+    @Test void menuPolish_moreTabHasFilterFirstAndNoSubtitle() throws Exception {
+        var doc = write(overview(true), "minecraft:pool", 0, "en");
+        var tabs = PanelTesting.find(doc, "motif-tabs").getAsJsonArray("tabs");
+        var more = tabs.get(tabs.size() - 1).getAsJsonObject();
+        assertEquals("browse-tools", more.get("id").getAsString());
+        String text = more.toString();
+        assertTrue(text.contains("More"), text);
+        assertTrue(text.indexOf("\"filter\"") < text.indexOf("\"hub\""), text);
+        assertFalse(doc.toString().contains("Select a motif to see its details"));
+    }
     @Test void givenSelectedMotif_whenRendered_thenDetailsCurrentStateAndControlsAreShown() throws Exception {
         JsonObject doc = write(overview(true), "minecraft:pool", 0, "en");
         assertTrue(PanelTesting.ids(doc).containsAll(List.of("motifs", "motif-stats", "current", "apply", "favourite", "lock", "slideshow", "interval", "hub", "filter")));

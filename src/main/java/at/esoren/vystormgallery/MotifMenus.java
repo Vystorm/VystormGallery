@@ -37,7 +37,7 @@ final class MotifMenus {
         Artwork target = paint.reportable(player);
         if (target != null) buttons.add(new DialogButton(lang.component(player, "qol.report", "name", target.name, "artist", target.artistName),
                 (p, r) -> paint.askReport(p, target)));
-        buttons.add(new DialogButton(Component.text("/vmenu"), (p, r) -> { if (plugin.tasks != null) plugin.tasks.command(p, "vmenu"); else p.performCommand("vmenu"); }));
+        buttons.add(new DialogButton(lang.component(player, "qol.all-menus"), (p, r) -> { if (plugin.tasks != null) plugin.tasks.command(p, "vmenu"); else p.performCommand("vmenu"); }));
         plugin.core.dialogs().open(plugin.owner, player, new DialogRequest(lang.component(player, "qol.hub"),
                 List.of(), List.of(), buttons, p -> p.isOnline() && GalleryPlugin.enabled(plugin, Feature.GALLERY) && p.hasPermission("vystormgallery.use"), () -> {}, lang.plain(player, "album.close"), 1));
     }

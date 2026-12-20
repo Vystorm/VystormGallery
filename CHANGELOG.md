@@ -1,3 +1,13 @@
+## 1.26.0 — 2026-12-20
+
+- Tidier menus.
+- `/gallery` hub: the last button now says "All menus" instead of the bare command "/vmenu".
+- Motif menu (`/gallery menu`): the hint line under the title is gone. The last tab is now called "More" instead of repeating its own "Gallery" button. "Filter by name" comes first there, and both buttons have icons.
+- Exhibitions (`/gallery exhibitions`): the line under the title is gone. The filter and "End tour" buttons have icons. Inside an exhibition, "Start the guided tour" now comes before "Back to exhibitions". A painting's state is a short "Loaded" or "Not loaded" (before, a long sentence) and shows once, in the list. "Edit caption" has an icon.
+- My artworks (`/gallery artworks`): the "your game cannot show the paint screen" line no longer shows under every artwork. The page hint already says how to paint on the easel.
+- Artwork review (staff): "Waiting for approval" only shows when approval is on (before, it was a greyed-out button). "Reports" and "Waiting for approval" have icons.
+- Requires Vystorm Core 0.88.0 or newer, as before.
+
 ## 1.25.1 — 2026-12-17
 
 - Inside: the code is split into smaller parts by feature, the way Vystorm Core is. Commands, permissions, configs and saved data stay exactly the same.

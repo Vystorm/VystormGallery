@@ -115,12 +115,16 @@ final class MotifPanel {
             tabs.tab("settings", ctx.text("panel.settings"), settings);
         }
         if (o.playlist() != null) tabs.tab("playlist", ctx.text("panel.playlist"), playlist(ctx, o, actions, listedSelected, selectListed));
-        tabs.tab("browse-tools", ctx.text("qol.hub"), Ui.col().children(
-                Ui.button("hub").label(ctx.text("qol.hub")).onClick(a -> { a.closeAndThen(actions::hub); return Result.ok(); }),
-                Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter")).onClick(a -> {
+        // 1.26.0: the tab is "More" (it was named like its own Gallery button); the filter, used more often, comes first
+        tabs.tab("browse-tools", ctx.text("panel.more"), Ui.col().gap(4).children(
+                Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter"))
+                        .icon(Ui.item(Material.NAME_TAG)).onClick(a -> {
                     a.closeAndThen(p -> actions.filter(p, o.painting())); return Result.ok();
-                })));
-        Panel result = Panel.page(ctx.text("menu-title", "count", o.rows().size())).subtitle(ctx.text("panel.pick-motif"))
+                }),
+                Ui.button("hub").label(ctx.text("qol.hub")).icon(Ui.item(Material.ITEM_FRAME)).ghost()
+                        .onClick(a -> { a.closeAndThen(actions::hub); return Result.ok(); })));
+        // 1.26.0: no subtitle; the list and the "Hang this motif" button explain themselves
+        Panel result = Panel.page(ctx.text("menu-title", "count", o.rows().size()))
                 .icon(Ui.item(Material.PAINTING)).size(Panel.Size.LARGE).child(tabs)
                 .footer(Ui.button("previous").label(ctx.text("menu-previous", "page", Math.max(1, page), "pages", pages)).icon(Ui.item(Material.ARROW)).ghost()
                                 .disabled(page == 0).onClick(a -> turn.handle(a, page - 1)));

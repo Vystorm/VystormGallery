@@ -63,16 +63,21 @@ final class ExhibitionPanel {
         Ui.Form create = Ui.form("create", ctx.text("exhibitions.create"))
                 .child(Ui.input("name", ctx.text("exhibitions.name-prompt")).maxLength(24))
                 .onSubmit((a, values) -> MotifPanel.refresh(a, actions.change(a.player(), null, "create", value(values, "name"))));
-        Ui.Button search = Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter")).onClick(a -> {
+        Ui.Button search = Ui.button("filter").label(ctx.text(actions.filtered(ctx.player()) ? "qol.clear-filter" : "qol.filter"))
+                .icon(Ui.item(Material.NAME_TAG)).onClick(a -> {
             a.closeAndThen(actions::filter); return Result.ok();
         });
-        Panel panel = Panel.page(ctx.text("exhibitions.title")).subtitle(ctx.text("exhibitions.description"))
+        // 1.26.0: no subtitle (the /vmenu entry keeps the description)
+        Panel panel = Panel.page(ctx.text("exhibitions.title"))
                 .icon(Ui.item(Material.PAINTING)).size(Panel.Size.LARGE)
                 .child(Ui.tabs("exhibition-tabs").tab("browse", ctx.text("panel.browse"), Ui.row().gap(8).children(list, detail))
                         .tab("create", ctx.text("exhibitions.create"), create)).footer(search);
-        if (actions.touring(ctx.player())) panel.footer(Ui.button("end-tour").label(ctx.text("exhibitions.end-tour"))
-                .onClick(a -> { actions.stop(a.player()); a.refresh(); return Result.ok(); }));
+        if (actions.touring(ctx.player())) panel.footer(endTour(ctx, actions));
         return footer(ctx, panel, page, pages, turn);
+    }
+    private static Ui.Button endTour(PanelContext ctx, Actions actions) {
+        return Ui.button("end-tour").label(ctx.text("exhibitions.end-tour")).icon(Ui.item(Material.BARRIER)).ghost()
+                .onClick(a -> { actions.stop(a.player()); a.refresh(); return Result.ok(); });
     }
     static Panel detail(PanelContext ctx, Overview o, String selected, int requestedPage, Actions actions,
                         Ui.Change<String> select, Ui.Change<Integer> turn) {
@@ -85,9 +90,9 @@ final class ExhibitionPanel {
                 .empty(ctx.text("panel.empty")).selected(chosen == null ? null : chosen.id().toString()).onSelect(select).grow(2);
         Ui.Box detail = Ui.col().gap(6).grow(3);
         if (chosen != null) {
-            detail.children(Ui.heading(chosen.motif()), Ui.kv().id("painting-stats").row(ctx.text("panel.location"), chosen.location()),
-                    Ui.badge(ctx.text(chosen.loaded() ? "exhibitions.loaded" : "exhibitions.unloaded")));
-            if (o.owner()) detail.child(Ui.button("edit-caption").label(ctx.text("exhibitions.edit-caption"))
+            // 1.26.0: no loaded/unloaded badge, the list row shows it right next to this
+            detail.children(Ui.heading(chosen.motif()), Ui.kv().id("painting-stats").row(ctx.text("panel.location"), chosen.location()));
+            if (o.owner()) detail.child(Ui.button("edit-caption").label(ctx.text("exhibitions.edit-caption")).icon(Ui.item(Material.OAK_SIGN))
                     .onClick(a -> { a.closeAndThen(p -> actions.caption(p, e.id(), chosen.id(), page)); return Result.ok(); }));
             if (o.owner()) detail.child(Ui.button("remove").label(ctx.text("panel.remove")).icon(Ui.item(Material.BARRIER)).danger()
                     .confirm(ctx.text("panel.remove"), ctx.text("panel.remove-confirm"))
@@ -115,12 +120,12 @@ final class ExhibitionPanel {
                 .children(status(ctx, e), stats(ctx, e), tabs);
         if (!o.owner()) panel.child(Ui.toggle("vote", ctx.text("exhibitions.vote")).value(o.voted())
                 .onChange((a, value) -> MotifPanel.refresh(a, actions.change(a.player(), e.id(), "vote", value.toString()))));
-        panel.footer(Ui.button("back").label(ctx.text("exhibitions.back")).icon(Ui.item(Material.BOOK)).ghost()
-                .onClick(a -> { a.closeAndThen(p -> actions.open(p, null)); return Result.ok(); }));
+        // 1.26.0: the tour, the main action of a visitor, comes first
         if (o.tour()) panel.footer(Ui.button("tour").label(ctx.text("exhibitions.tour")).icon(Ui.item(Material.COMPASS)).primary()
                 .onClick(a -> { a.closeAndThen(p -> actions.tour(p, e.id())); return Result.ok(); }));
-        if (actions.touring(ctx.player())) panel.footer(Ui.button("end-tour").label(ctx.text("exhibitions.end-tour"))
-                .onClick(a -> { actions.stop(a.player()); a.refresh(); return Result.ok(); }));
+        if (actions.touring(ctx.player())) panel.footer(endTour(ctx, actions));
+        panel.footer(Ui.button("back").label(ctx.text("exhibitions.back")).icon(Ui.item(Material.BOOK)).ghost()
+                .onClick(a -> { a.closeAndThen(p -> actions.open(p, null)); return Result.ok(); }));
         return footer(ctx, panel, page, pages, turn);
     }
     private static Ui.Form edit(PanelContext ctx, Actions actions, Entry e, String action, String label, String value, int max) {

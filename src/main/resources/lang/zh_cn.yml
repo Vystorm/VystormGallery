@@ -202,8 +202,8 @@ exhibitions:
   private: "私人草稿"
   title-prompt: "画展标题（最多64字）"
   description-prompt: "说明（最多240字）"
-  loaded: "画作当前已加载"
-  unloaded: "画作未加载或已移除，显示已保存的信息"
+  loaded: "已加载"
+  unloaded: "未加载"
   view-hint: "前往这些坐标查看原作"
   back: "返回画展列表"
   add: "添加正在看的画作"
@@ -289,6 +289,7 @@ panel:
   random-desc: "挂上一幅适合墙面的随机图案。"
   undo: "撤销"
   undo-desc: "恢复你上次更改前的图案。"
+  more: "更多"
 switches:
   album-rewards: "集齐每组图案时发放已配置的经验和命令奖励"
   gallery: "整个插件：画作、菜单、轮播和导览"
@@ -598,6 +599,7 @@ area-flag:
 qol:
   hub: "画廊"
   hub-lore: "打开画册、展览和艺术作品"
+  all-menus: "所有菜单"
   report: "举报 {artist} 的作品《{name}》"
   reason: "举报原因（选填）"
   remove: "移除位于 {x}、{y}、{z} 的画作 {motif}？所有投票都将清空。移除最后一幅画会将展览设为私有。"

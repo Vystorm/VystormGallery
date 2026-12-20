@@ -202,8 +202,8 @@ exhibitions:
   private: "Private draft"
   title-prompt: "Exhibition title (64 characters maximum)"
   description-prompt: "Description (240 characters maximum)"
-  loaded: "Painting is currently loaded"
-  unloaded: "Painting is unloaded or no longer present; showing saved information"
+  loaded: "Loaded"
+  unloaded: "Not loaded"
   view-hint: "Visit these coordinates to see the original painting"
   back: "Back to exhibitions"
   add: "Add the painting you are looking at"
@@ -289,6 +289,7 @@ panel:
   random-desc: "Hangs a random motif that fits the wall."
   undo: "Undo"
   undo-desc: "Brings back the motif before your last change."
+  more: "More"
 switches:
   album-rewards: "Award configured XP and commands for completed motif groups"
   gallery: "The whole plugin: paintings, menus, slideshows and tours"
@@ -598,6 +599,7 @@ area-flag:
 qol:
   hub: "Gallery"
   hub-lore: "Open the album, exhibitions and artworks"
+  all-menus: "All menus"
   report: "Report {name} by {artist}"
   reason: "Reason (optional)"
   remove: "Remove {motif} at {x}, {y}, {z}? All votes will reset. Removing the last painting makes the show private."

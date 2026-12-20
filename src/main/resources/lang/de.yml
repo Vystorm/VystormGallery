@@ -202,8 +202,8 @@ exhibitions:
   private: "Privater Entwurf"
   title-prompt: "Ausstellungstitel (höchstens 64 Zeichen)"
   description-prompt: "Beschreibung (höchstens 240 Zeichen)"
-  loaded: "Gemälde ist derzeit geladen"
-  unloaded: "Gemälde ungeladen oder entfernt; gespeicherte Angaben werden angezeigt"
+  loaded: "Geladen"
+  unloaded: "Nicht geladen"
   view-hint: "Besuche diese Koordinaten, um das Original zu sehen"
   back: "Zurück zu den Ausstellungen"
   add: "Angesehenes Gemälde hinzufügen"
@@ -289,6 +289,7 @@ panel:
   random-desc: "Hängt ein zufälliges Motiv auf, das an die Wand passt."
   undo: "Rückgängig"
   undo-desc: "Holt das Motiv vor deiner letzten Änderung zurück."
+  more: "Mehr"
 switches:
   album-rewards: "EP und Befehlsbelohnungen für vollständige Motivgruppen vergeben"
   gallery: "Das ganze Plugin: Gemälde, Menüs, Diashows und Führungen"
@@ -598,6 +599,7 @@ area-flag:
 qol:
   hub: "Galerie"
   hub-lore: "Album, Ausstellungen und Kunstwerke öffnen"
+  all-menus: "Alle Menüs"
   report: "{name} von {artist} melden"
   reason: "Grund (optional)"
   remove: "{motif} bei {x}, {y}, {z} entfernen? Alle Stimmen verfallen. Ohne Gemälde wird die Ausstellung privat."

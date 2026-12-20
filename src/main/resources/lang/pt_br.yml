@@ -196,8 +196,8 @@ exhibitions:
   private: "Rascunho privado"
   title-prompt: "Título da exposição (até 64 caracteres)"
   description-prompt: "Descrição (até 240 caracteres)"
-  loaded: "Pintura carregada no momento"
-  unloaded: "Pintura não carregada ou removida; informações salvas"
+  loaded: "Carregada"
+  unloaded: "Não carregada"
   view-hint: "Visite estas coordenadas para ver o original"
   back: "Voltar às exposições"
   add: "Adicionar a pintura que você está olhando"
@@ -283,6 +283,7 @@ panel:
   random-desc: "Pendura um motivo aleatório que cabe na parede."
   undo: "Desfazer"
   undo-desc: "Traz de volta o motivo de antes da sua última mudança."
+  more: "Mais"
 switches:
   album-rewards: "Conceder recompensas configuradas por grupos completos de motivos"
   gallery: "O plugin inteiro: pinturas, menus, apresentações e visitas"
@@ -592,6 +593,7 @@ area-flag:
 qol:
   hub: "Galeria"
   hub-lore: "Abrir álbum, exposições e obras"
+  all-menus: "Todos os menus"
   report: "Denunciar {name} de {artist}"
   reason: "Motivo (opcional)"
   remove: "Remover {motif} em {x}, {y}, {z}? Todos os votos serão apagados. Uma exposição vazia fica privada."

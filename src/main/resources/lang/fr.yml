@@ -196,8 +196,8 @@ exhibitions:
   private: "Brouillon privé"
   title-prompt: "Titre de l’exposition (64 caractères)"
   description-prompt: "Description (240 caractères maximum)"
-  loaded: "Peinture actuellement chargée"
-  unloaded: "Peinture non chargée ou retirée ; informations enregistrées"
+  loaded: "Chargée"
+  unloaded: "Non chargée"
   view-hint: "Rendez-vous à ces coordonnées pour voir l’original"
   back: "Retour aux expositions"
   add: "Ajouter la peinture regardée"
@@ -283,6 +283,7 @@ panel:
   random-desc: "Accroche un motif aléatoire adapté au mur."
   undo: "Annuler"
   undo-desc: "Remet le motif d’avant ton dernier changement."
+  more: "Plus"
 switches:
   album-rewards: "Accorder les récompenses configurées pour les groupes de motifs complets"
   gallery: "Tout le plugin : tableaux, menus, diaporamas et visites"
@@ -592,6 +593,7 @@ area-flag:
 qol:
   hub: "Galerie"
   hub-lore: "Ouvrir l’album, les expositions et les œuvres"
+  all-menus: "Tous les menus"
   report: "Signaler {name} de {artist}"
   reason: "Motif (facultatif)"
   remove: "Retirer {motif} en {x}, {y}, {z} ? Tous les votes seront effacés. Une exposition vide devient privée."

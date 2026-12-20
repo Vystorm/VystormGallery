@@ -48,7 +48,15 @@ class ExhibitionPanelTest {
         assertNotNull(PanelTesting.find(doc, "delete").get("confirm"));
         assertNotNull(PanelTesting.find(doc, "remove").get("confirm"));
         assertNull(PanelTesting.find(doc, "vote"));
-        assertTrue(doc.toString().contains("world 100, 64, 200") && doc.toString().contains("unloaded"));
+        assertTrue(doc.toString().contains("world 100, 64, 200") && doc.toString().contains("Not loaded"));
+    }
+    @Test void menuPolish_noBrowserSubtitle_tourBeforeBack_noLoadedBadgeTwice() throws Exception {
+        var browser = browser(List.of(entry(1)), 0);
+        assertFalse(browser.toString().contains("Collect paintings into exhibitions"));
+        var doc = detail(true, true, "en");
+        String text = doc.toString();
+        assertTrue(text.indexOf("\"tour\"") < text.indexOf("\"back\""), text);
+        assertEquals(text.indexOf("Not loaded"), text.lastIndexOf("Not loaded"), "loaded state shown once");
     }
     @Test void givenVisitorWithoutTour_whenRendered_thenOnlyVisitorControlsExist() throws Exception {
         var doc = detail(false, false, "en");

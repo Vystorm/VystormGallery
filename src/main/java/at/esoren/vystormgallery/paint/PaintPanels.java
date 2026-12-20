@@ -119,7 +119,8 @@ final class PaintPanels {
             if (paint.screen != null && paint.screenEditor() && PaintScreen.clientDrawsScreenMaps(player)) detail.child(Ui.button("screen").label(ctx.text("paint.button-screen")).icon(Ui.item(Material.ENDER_EYE))
                     .tooltip(ctx.text("paint.menu-screen-lore"))
                     .onClick(a -> { a.closeAndThen(p -> { if (!paint.openScreen(p, paint.store.get(id))) paint.lang().send(p, "paint.screen-unavailable"); }); return Result.ok(); }));
-            else detail.child(Ui.text(ctx.text("paint.screen-unavailable")));
+            // 1.26.0: no "your game cannot show the paint screen" line under every artwork; the page subtitle already
+            // says how to paint on the easel
         }
         Panel page = Panel.page(ctx.text("paint.menu-mine-title", "count", own.size(), "max", unlimited ? "∞" : Integer.toString(paint.store.perPlayer())))
                 .subtitle(ctx.text("paint.panel-mine-hint")).icon(Ui.item(Material.FILLED_MAP)).size(Panel.Size.LARGE)
@@ -240,10 +241,13 @@ final class PaintPanels {
                     .onClick(a -> { reviewed.remove(a.player().getUniqueId()); return refreshed(a, result(a.player(), paint.moderate(a.player(), paint.store.get(id), PaintFeature.Moderation.DELETE))); }));
             detail.child(buttons);
         }
-        return Panel.page(ctx.text("paint.menu-review-title", "count", list.size())).subtitle(ctx.text("paint.panel-review-hint"))
+        Panel page = Panel.page(ctx.text("paint.menu-review-title", "count", list.size())).subtitle(ctx.text("paint.panel-review-hint"))
                 .icon(Ui.item(Material.SPYGLASS)).size(Panel.Size.LARGE).child(Ui.row().gap(8).children(view, detail))
-                .footer(Ui.button("reports").label(ctx.text("paint.label-reports")).onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, false)); return Result.ok(); }))
-                .footer(Ui.button("pending").label(ctx.text("paint.state-pending")).disabled(!paint.approval()).onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, true)); return Result.ok(); }))
-                .footer(Ui.button("mine").label(ctx.text("paint.menu-mine")).icon(Ui.item(Material.FILLED_MAP)).ghost().navigate(MINE, ""));
+                .footer(Ui.button("reports").label(ctx.text("paint.label-reports")).icon(Ui.item(Material.RED_BANNER))
+                        .onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, false)); return Result.ok(); }));
+        // 1.26.0: "Waiting for approval" only where approval is on (it was a greyed-out button everywhere else)
+        if (paint.approval()) page.footer(Ui.button("pending").label(ctx.text("paint.state-pending")).icon(Ui.item(Material.CLOCK))
+                .onClick(a -> { a.closeAndThen(p -> paint.menus.queue(p, true)); return Result.ok(); }));
+        return page.footer(Ui.button("mine").label(ctx.text("paint.menu-mine")).icon(Ui.item(Material.FILLED_MAP)).ghost().navigate(MINE, ""));
     }
 }
