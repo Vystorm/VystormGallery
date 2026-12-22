@@ -31,6 +31,7 @@ excluded-motifs:
 
 # Scroll mode ends after this many seconds without scrolling, or when the player is further away than max-distance blocks.
 scroll-timeout-seconds: 20
+# Blocks, at least 2.
 max-distance: 8
 
 # Sneak + right-click flips one motif.

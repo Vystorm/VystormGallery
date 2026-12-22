@@ -1,3 +1,7 @@
+## 1.26.1 — 2026-12-22
+
+- config.yml: every setting now has a short explanation in plain English, which the config editor (/vadmin config) shows as well. No setting, default or behaviour changed, and an existing config.yml is kept as it is.
+
 ## 1.26.0 — 2026-12-20
 
 - Tidier menus.
