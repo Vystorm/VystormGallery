@@ -11,8 +11,8 @@
 - `/vgallery` opens a menu with every motif as a painting icon; click one to hang it; more than 54 motifs get pages, the current motif glints. `/vgallery random` picks a surprise, `/vgallery <motif>` hangs one by name.
 - Painting brush: sneak + right-click a painting with a brush to pick up its motif, right-click other paintings to apply it.
 - Favourite motifs: shift-click a motif in the motif menu to mark it; your favourites come first, with a star, in every motif menu.
-- Texts in seven languages (`lang/en.yml`, `de`, `fr`, `it`, `pt_br`, `ru` and `zh_cn`) through the Vystorm Core language system; `config.yml` is editable in game with `/vadmin config`.
-- Needs [Vystorm Core](https://www.spigotmc.org/resources/139848/) 0.88.0 or newer (free). What the build checks: Java 21 bytecode (`--release 21`), compiled against the Paper API 1.21.11 and, in `compat1206` and `test1206`, against Paper 1.20.6. Use the Java version your server needs. Tested on Paper and Purpur 26.2, Paper 1.20.6 and Spigot 26.2.
+- Texts in eight languages (`lang/en.yml`, `de`, `fr`, `es`, `it`, `pt_br`, `ru` and `zh_cn`) through the Vystorm Core language system; `config.yml` is editable in game with `/vadmin config`.
+- Needs [Vystorm Core](https://www.spigotmc.org/resources/139848/) 0.91.0 or newer (free). What the build checks: Java 21 bytecode (`--release 21`), compiled against the Paper API 1.21.11 and, in `compat1206` and `test1206`, against Paper 1.20.6. Use the Java version your server needs. Tested on Paper and Purpur 26.2, Paper 1.20.6 and Spigot 26.2.
 
 ## Motif album (1.14.0)
 
@@ -25,7 +25,7 @@ Your painting, your motif. Click the padlock in the motif menu (or `/vgallery lo
 - Other players cannot scroll, brush, pick or randomize a locked painting; they see who locked it.
 - Others and their arrows cannot break it (`lock.protect-break`), explosions leave it hanging (`lock.protect-explosions`). A removed wall still drops it.
 - Click the padlock again to unlock. Staff with `vystormgallery.bypass` can change, break and unlock any painting.
-- Protection plugins still win: you can only lock paintings you are allowed to use. To ask them, Gallery fires a test right-click on the painting (`at.esoren.vystormgallery.ProtectionProbe`, a `PlayerInteractEntityEvent`); after the last `HIGHEST` listener it is cancelled, so loggers and other plugins that skip cancelled events never treat it as a real click. Plugins that react to painting clicks at lower priorities can skip it with `instanceof ProtectionProbe`. The same check runs before starting a slideshow.
+- Protection plugins still win: you can only lock paintings you are allowed to use. To ask them, Gallery uses Vystorm Core's protection probe: a test right-click on the painting (a `PlayerInteractEntityEvent` that implements Core's `ProtectionProbe` marker); after the last `HIGHEST` listener Core cancels it, so loggers and other plugins that skip cancelled events never treat it as a real click. Plugins that react to painting clicks at lower priorities can skip it with `instanceof ProtectionProbe` (Core's marker, `Vystorm.vystorm_core._coreMethods.eventRegulator.ProtectionProbe`). The same check runs before starting a slideshow.
 - Stored on the painting itself: no data file, survives restarts, gone when the painting is broken.
 
 ## Slideshow paintings
@@ -147,7 +147,7 @@ The jar is `build/libs/VystormGallery-<version>.jar`.
 
 On 1.20.6, the chest menu uses ordinary painting icons and readable motif names instead of native motif previews/titles. Only motifs available on the server are offered; newer vanilla and datapack painting variants require a server that supports them. Scrolling, brush, favourites, locks, undo and slideshows remain available. Core supplies compatibility helpers and a chat fallback for its config dialogs.
 
-Build with JDK 25 and `-PvystormCoreJar=<Core 0.88.0+ jar>`. All source sets target Java 21. The `modern` source set isolates current Paper APIs and is included in the same jar. `check` includes `compat1206` (main sources compiled against the old API) and `test1206` (a server-free linkage/fallback smoke check against those libraries). Set `-Ppaper1206Libraries=<directory>` to override the default `<home>/source/tools/smoke-1206/libraries` location. The offline build needs the normal Gradle dependencies cached as well.
+Build with JDK 25 and `-PvystormCoreJar=<Core 0.91.0+ jar>`. All source sets target Java 21. The `modern` source set isolates current Paper APIs and is included in the same jar. `check` includes `compat1206` (main sources compiled against the old API) and `test1206` (a server-free linkage/fallback smoke check against those libraries). Set `-Ppaper1206Libraries=<directory>` to override the default `<home>/source/tools/smoke-1206/libraries` location. The offline build needs the normal Gradle dependencies cached as well.
 
 ## Painting exhibitions
 

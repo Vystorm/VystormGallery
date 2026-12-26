@@ -560,6 +560,7 @@ paint:
   menu-review-lore: "<gray>Сначала картины с жалобами"
   menu-review-title: "Проверка картин ({count})"
   menu-review-empty: "<gray>Картин пока нет."
+  review-page: "<gray>Страница {page} из {pages} · /vgallery artworks review СТРАНИЦА"
   menu-by: "<gray>автор {artist}"
   menu-reports: "<gray>жалоб: {count}"
   menu-report-line: "<gray>{reporter}: {reason}"

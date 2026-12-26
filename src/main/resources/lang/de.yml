@@ -566,6 +566,7 @@ paint:
   menu-review-lore: "<gray>Gemeldete Kunstwerke zuerst"
   menu-review-title: "Kunstwerke prüfen ({count})"
   menu-review-empty: "<gray>Noch keine Kunstwerke."
+  review-page: "<gray>Seite {page} von {pages} · /vgallery artworks review SEITE"
   menu-by: "<gray>von {artist}"
   menu-reports: "<gray>{count} Meldungen"
   menu-report-line: "<gray>{reporter}: {reason}"

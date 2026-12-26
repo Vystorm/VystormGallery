@@ -562,6 +562,7 @@ paint:
   menu-review-lore: "<gray>Prima le opere segnalate"
   menu-review-title: "Revisione opere ({count})"
   menu-review-empty: "<gray>Ancora nessuna opera."
+  review-page: "<gray>Pagina {page} di {pages} · /vgallery artworks review PAGINA"
   menu-by: "<gray>di {artist}"
   menu-reports: "<gray>{count} segnalazioni"
   menu-report-line: "<gray>{reporter}: {reason}"

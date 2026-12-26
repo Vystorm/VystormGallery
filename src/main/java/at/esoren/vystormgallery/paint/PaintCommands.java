@@ -83,7 +83,7 @@ public final class PaintCommands {
                     paint.lang().send(sender, "paint.menu-review-title", "count", works.size());
                     if (works.isEmpty()) paint.lang().send(sender, "paint.menu-review-empty");
                     else {
-                        sender.sendMessage("/vgallery artworks review " + page + " / " + pages);
+                        paint.lang().send(sender, "paint.review-page", "page", page, "pages", pages);
                         for (Artwork a : works.subList((page - 1) * 20, Math.min(page * 20, works.size()))) line(paint, sender, a);
                     }
                 }

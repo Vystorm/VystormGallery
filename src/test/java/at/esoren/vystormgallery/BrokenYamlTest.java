@@ -32,6 +32,11 @@ class BrokenYamlTest {
         doAnswer(call -> { config.set(bukkitLoad(configFile)); return null; }).when(plugin.owner).reloadConfig();
         doAnswer(call -> { config.get().save(configFile); return null; }).when(plugin.owner).saveConfig();
         field(plugin, "lang", mock(Lang.class));
+        var core = mock(Vystorm.vystorm_core.API.class);
+        var data = mock(Vystorm.vystorm_core._coreMethods.dataStorage.DataStorageInterface.class);
+        when(data.yaml()).thenReturn(Vystorm.vystorm_core.config.YamlFilesInterface.DEFAULT);
+        when(core.data()).thenReturn(data);
+        field(plugin, "core", core);
         return plugin;
     }
 

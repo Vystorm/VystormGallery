@@ -123,7 +123,7 @@ class ExhibitionStoreTest {
     }
 
     @Test void limitMessageNamesTheLimitsInEveryLanguage() throws Exception {
-        for (String language : List.of("en", "de", "fr", "it", "pt_br", "ru", "zh_cn")) {
+        for (String language : List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn")) {
             try (var in = getClass().getResourceAsStream("/lang/" + language + ".yml")) {
                 var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
                 String text = yaml.getString("exhibitions.result-limit", "");

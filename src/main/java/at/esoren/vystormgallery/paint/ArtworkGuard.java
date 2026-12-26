@@ -1,6 +1,5 @@
 package at.esoren.vystormgallery.paint;
 
-import at.esoren.vystormgallery.ProtectionProbe;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Material;
@@ -48,13 +47,18 @@ final class ArtworkGuard {
         if (actor instanceof Player player) paint.actionBar(player, paint.lang.component(player, "paint.frame-protected", "artist", artwork.artistName));
     }
 
-    /** Stage PROTECT: only the artist and staff turn an artwork in its frame (the artist's brush is handled at ACT). */
+    /**
+     * Stage PROTECT: only the artist and staff turn an artwork in its frame (the artist's brush is handled at ACT).
+     * A protection probe of Core (another plugin asking whether the player may use the frame) gets the same answer,
+     * without the action bar line: it is no real click. Gallery itself probes only empty frames.
+     */
     void protectRotation(PlayerInteractEntityEvent event) {
-        if (event instanceof ProtectionProbe || !paint.protectFrames() || !(event.getRightClicked() instanceof ItemFrame frame)) return;
+        if (!paint.protectFrames() || !(event.getRightClicked() instanceof ItemFrame frame)) return;
         Artwork artwork = paint.artwork(frame);
         if (artwork == null || artwork.artist.equals(event.getPlayer().getUniqueId()) || paint.moderator(event.getPlayer())) return;
         if (paint.items.isBrush(event.getPlayer().getInventory().getItemInMainHand()) && event.getPlayer().isSneaking()) return; // opens the own tools at ACT
         event.setCancelled(true);
+        if (event instanceof Vystorm.vystorm_core._coreMethods.eventRegulator.ProtectionProbe) return;
         paint.actionBar(event.getPlayer(), paint.lang.component(event.getPlayer(), "paint.frame-protected", "artist", artwork.artistName));
     }
 

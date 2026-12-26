@@ -34,7 +34,6 @@ import org.bukkit.entity.Painting;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
-import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.hanging.HangingBreakEvent;
 import org.bukkit.event.hanging.HangingPlaceEvent;
@@ -264,7 +263,27 @@ public final class GalleryPlugin implements Listener {
         }, key -> lang == null ? key : lang.ref(key));
     }
 
+    /**
+     * Whether an open inventory is one of this plugin's chest menus (motifs, playlists, paint menus, exhibitions or any
+     * later one): its holder is a class of this plugin.
+     */
+    static boolean ownMenu(Object holder) {
+        return holder != null && holder.getClass().getName().startsWith("at.esoren.vystormgallery.");
+    }
+
+    /** Closes this plugin's chest menus, so no icon can be taken out of a menu whose clicks nobody handles any more. */
+    void closeMenus() {
+        var inventory = core == null ? null : core.compat().inventory();
+        if (inventory == null) return;
+        for (Player player : List.copyOf(owner.getServer().getOnlinePlayers())) {
+            if (Vystorm.vystorm_core.schedule.TaskGroup.regionThreaded() && !Vystorm.vystorm_core.schedule.TaskGroup.owns(player)) continue;   // Folia: players are kicked before plugins stop
+            try { if (ownMenu(inventory.top(player.getOpenInventory()).getHolder())) player.closeInventory(); }
+            catch (RuntimeException failure) { owner.getLogger().fine("Menu of " + player.getName() + " could not close: " + failure); }
+        }
+    }
+
     public void onDisable() {
+        closeMenus();
         if (paint != null) paint.stop();
         if (galleryPanels != null) { galleryPanels.close(); galleryPanels = null; }
         if (tours != null) tours.close();
@@ -283,7 +302,7 @@ public final class GalleryPlugin implements Listener {
      * false is returned so that a reload keeps the last good settings (Bukkit would hand back the jar defaults).
      */
     boolean readConfig() {
-        configProblem = YamlCheck.problem(new java.io.File(owner.getDataFolder(), "config.yml"));
+        configProblem = core.data().yaml().problem(new java.io.File(owner.getDataFolder(), "config.yml"));
         if (configProblem != null) {
             owner.getLogger().severe("config.yml has a YAML error at " + configProblem + ". The file was left unchanged; "
                     + (configLoaded ? "the last working settings stay in use." : "the default settings are used.") + " Fix it and run /vgallery reload.");
@@ -351,7 +370,7 @@ public final class GalleryPlugin implements Listener {
      * painting lock denies first (PROTECT); the click on a painting and the brush are the plugin's own features (ACT,
      * so every protection of a Vystorm plugin has spoken before); a hung painting starts its scroll session only once
      * the placement is final (OBSERVE). All of them are skipped while the event is cancelled.
-     * {@link ProtectionProbe.Sealer} stays a Bukkit listener: it must be the last HIGHEST listener of all plugins.
+     * The protection probe ({@link #mayInteract}) reaches only the PROTECT handlers; Core seals it after HIGHEST.
      */
     void handleSharedEvents(EventStages stages) {
         stages.handle(owner, HangingBreakEvent.class, EventStage.PROTECT, lock::onBreak);
@@ -450,40 +469,37 @@ public final class GalleryPlugin implements Listener {
 
     boolean favouritesEnabled() { return favouritesOn; }
 
-    /**
-     * Asks the protection plugins whether the player may use this painting, by firing a right-click event like a real
-     * click would ({@link ProtectionProbe}). Used before locking or starting a slideshow by command or menu. The probe
-     * is sealed (answer recorded, event cancelled) by {@link #sealer}, which is re-registered right before so it runs
-     * after every other {@code HIGHEST} listener; {@code MONITOR} listeners that ignore cancelled events never see it.
-     */
     /** Basic eligibility before anything touches a painting: online, allowed, not a spectator, painting still there. */
     static boolean eligible(Player player, Painting painting) {
         return player != null && painting != null && player.isOnline() && player.hasPermission("vystormgallery.use")
                 && player.getGameMode() != GameMode.SPECTATOR && painting.isValid();
     }
 
+    /**
+     * Asks the protection plugins whether the player may use this painting, through Core's protection probe
+     * ({@code core.priority().probe()}): a main-hand right-click on the painting that WorldGuard, GriefPrevention, Towny,
+     * Lands and every other listener see, but that is not a real click. Used before locking, changing the motif or
+     * starting a slideshow by command or menu. Core seals the probe after the last {@code HIGHEST} listener (answer
+     * recorded, event cancelled), so {@code MONITOR} listeners that ignore cancelled events (loggers such as
+     * CoreProtect) never see it, a cancel after the seal still counts as a denial, and Core's stages after
+     * {@code PROTECT} (Gallery's own click and brush handlers) never run for it.
+     */
     boolean mayInteract(Player player, Painting painting) {
         if (!eligible(player, painting)) return false; // never fire a probe event for an ineligible actor
-        return protectionAllows(player, painting, EquipmentSlot.HAND);
+        return protectionAllows(player, painting);
     }
 
-    public boolean mayInteract(Player player, org.bukkit.entity.ItemFrame frame, EquipmentSlot hand) {
-        return protectionAllows(player, frame, hand);
+    /** The same question for an item frame (before a canvas is placed in it). */
+    public boolean mayInteract(Player player, org.bukkit.entity.ItemFrame frame) {
+        return protectionAllows(player, frame);
     }
 
-    private boolean protectionAllows(Player player, Entity entity, EquipmentSlot hand) {
+    private boolean protectionAllows(Player player, Entity entity) {
         if (!on(Feature.PROTECTION_CHECK)) return true; // protection-check.enabled off: protection plugins are not asked
-        probing = true;
-        try {
-            HandlerList.unregisterAll(sealer);
-            owner.getServer().getPluginManager().registerEvents(sealer, owner);
-            ProtectionProbe probe = new ProtectionProbe(player, entity, hand);
-            owner.getServer().getPluginManager().callEvent(probe);
-            return probe.allowed();
-        } finally { probing = false; }
+        probing = true; // Gallery's own click handlers ignore it as well
+        try { return core.priority().probe().mayInteract(player, entity); }
+        finally { probing = false; }
     }
-
-    private final ProtectionProbe.Sealer sealer = new ProtectionProbe.Sealer();
 
     Lang lang() { return lang; }
     GuidedTours tours() { return tours; }

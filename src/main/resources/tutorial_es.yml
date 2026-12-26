@@ -1,0 +1,13 @@
+title: 'Galería'
+permission: vystormgallery.use
+pages:
+  - title: 'Elige un motivo'
+    text: |
+      Mira un cuadro y escribe /vgallery (o /gallery) para abrir el menú de motivos. Elige cualquier motivo que quepa en la pared.
+  - title: 'Bloqueo y pase'
+    text: |
+      Bloquea un cuadro para que solo tú puedas cambiarlo o romperlo. Un pase de diapositivas cambia de motivo solo, por ejemplo cada 30 segundos.
+  - title: 'Exposiciones'
+    text: |
+      Reúne cuadros en exposiciones que otros pueden visitar y votar.
+      Escribe /vgallery help para ver todos los comandos.

@@ -1,10 +1,10 @@
 package at.esoren.vystormgallery.paint;
 
+import Vystorm.vystorm_core._coreMethods.eventRegulator.ProtectionProbe;
 import at.esoren.vystormgallery.Cycle;
 import at.esoren.vystormgallery.Feature;
 import at.esoren.vystormgallery.GalleryFlags;
 import at.esoren.vystormgallery.GalleryPlugin;
-import at.esoren.vystormgallery.ProtectionProbe;
 import java.util.UUID;
 import java.util.logging.Level;
 import org.bukkit.GameMode;
@@ -142,7 +142,7 @@ final class PaintInput {
         event.setCancelled(true);
         EquipmentSlot hand = event.getHand();
         if (!paint.mayCreate(player) || !paint.plugin.flags.allowedOrTell(GalleryFlags.Key.PAINT_ARTWORKS, player, frame.getLocation())
-                || !paint.plugin.mayInteract(player, frame, hand)) return;
+                || !paint.plugin.mayInteract(player, frame)) return;
         PaintFeature.CreatedCanvas canvas = paint.createCanvas(player, null);
         if (canvas == null) return;
         frame.setItem(canvas.item());

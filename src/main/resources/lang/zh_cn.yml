@@ -566,6 +566,7 @@ paint:
   menu-review-lore: "<gray>先显示被举报的作品"
   menu-review-title: "作品审核（{count}）"
   menu-review-empty: "<gray>还没有作品。"
+  review-page: "<gray>第 {page} 页，共 {pages} 页 · /vgallery artworks review 页码"
   menu-by: "<gray>作者 {artist}"
   menu-reports: "<gray>{count} 次举报"
   menu-report-line: "<gray>{reporter}：{reason}"

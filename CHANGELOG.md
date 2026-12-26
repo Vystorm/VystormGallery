@@ -1,3 +1,15 @@
+## 1.27.0 — 2026-12-26
+
+- Needs Vystorm Core 0.91.0 or newer.
+- Before locking a painting, changing its motif, starting a slideshow or placing a canvas by command or menu, Gallery now asks the protection plugins through Vystorm Core's protection probe instead of its own test click. What is checked and what happens on a denial stay the same; loggers such as CoreProtect still never record the test click. Plugins that skipped Gallery's own test event (`at.esoren.vystormgallery.ProtectionProbe`) now skip Core's `ProtectionProbe` marker instead.
+- An artwork in an item frame also answers other plugins' protection probes: only the artist and staff may use it, as with a real click.
+- YAML error handling for config.yml now comes from Vystorm Core. A broken file is still left unchanged and named with its line and column; the last working settings stay in use.
+
+## 1.26.2 — 2026-12-26
+
+- Stopping or reloading the plugin now closes every gallery menu a player has open (motifs, playlists, painting menus, exhibitions), so no icon can be taken out of a menu that no longer answers clicks.
+- `/vgallery artworks review` from the console shows its page line in the server's language.
+
 ## 1.26.1 — 2026-12-22
 
 - config.yml: every setting now has a short explanation in plain English, which the config editor (/vadmin config) shows as well. No setting, default or behaviour changed, and an existing config.yml is kept as it is.

@@ -45,7 +45,7 @@ import org.junit.jupiter.api.io.TempDir;
  * an old config.yml gains the new keys, and the placeholders resolve and are empty while their feature is off.
  */
 class SwitchesTest {
-    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "it", "pt_br", "ru", "zh_cn");
+    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn");
     private static final List<String> PLACEHOLDERS = List.of("album_found", "album_total", "album_groups_complete", "album_groups_rewarded",
             "exhibitions_owned", "exhibition_votes", "exhibitions_published", "touring");
     @TempDir Path dir;
@@ -230,7 +230,7 @@ class SwitchesTest {
     }
 
     @Test void givenEveryLanguage_whenRead_thenTheNeedsMessageNamesTheSwitch() {
-        for (String code : List.of("en", "de", "fr", "it", "pt_br", "ru", "zh_cn"))
+        for (String code : List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn"))
             assertTrue(YamlConfiguration.loadConfiguration(new File("src/main/resources/lang/" + code + ".yml")).getString("feature-needs", "").matches(".*\\{name}.*\\{switch}.*"), code);
     }
 
@@ -330,11 +330,12 @@ class SwitchesTest {
 
     @Test void givenProtectionCheckOff_whenAChangeIsChecked_thenNoProbeEventIsFired() throws Exception {
         GalleryPlugin plugin = plugin(Feature.PROTECTION_CHECK);
-        doCallRealMethod().when(plugin).mayInteract(any(), any());
+        doCallRealMethod().when(plugin).mayInteract(any(Player.class), any(Painting.class));
         Player player = player();
         when(player.isOnline()).thenReturn(true);
         assertTrue(plugin.mayInteract(player, painting()));
         verify(plugin.owner, never()).getServer();
+        verify(coreOf(plugin), never()).priority();
     }
 
     @Test void givenActionBarOff_whenAMotifChanges_thenNoInfoLineIsShown() throws Exception {
@@ -349,7 +350,7 @@ class SwitchesTest {
         for (boolean on : List.of(true, false)) {
             GalleryPlugin plugin = on ? plugin(Feature.PROTECTION_CHECK) : plugin(Feature.PROTECTION_CHECK, Feature.ACTION_BAR);
             doCallRealMethod().when(plugin).apply(any(), any(), any());
-            doCallRealMethod().when(plugin).mayInteract(any(), any());
+            doCallRealMethod().when(plugin).mayInteract(any(Player.class), any(Painting.class));
             doReturn(true).when(plugin).offered(any(), any());
             Player player = player();
             when(player.isOnline()).thenReturn(true);

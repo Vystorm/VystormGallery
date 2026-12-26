@@ -12,7 +12,6 @@ import at.esoren.vystormgallery.GalleryFlags;
 import at.esoren.vystormgallery.GalleryPlugin;
 import at.esoren.vystormgallery.GallerySafetyTest;
 import at.esoren.vystormgallery.GalleryTestPlugin;
-import at.esoren.vystormgallery.ProtectionProbe;
 import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -72,7 +71,7 @@ class PaintWorkflowTest {
         when(held.getAmount()).thenReturn(count);
         when(artist.getInventory().getItem(hand)).thenReturn(held);
         when(artist.getGameMode()).thenReturn(mode);
-        when(plugin.mayInteract(artist, frame, hand)).thenReturn(true);
+        when(plugin.mayInteract(artist, frame)).thenReturn(true);
         when(artist.getName()).thenReturn("Artist");
         when(lang.plain(artist, "paint.default-name", "number", 1)).thenReturn("Artwork 1");
         PaintItems items = mock(PaintItems.class);
@@ -116,7 +115,7 @@ class PaintWorkflowTest {
         when(held.getType()).thenReturn(reason.equals("filled") ? Material.FILLED_MAP : Material.MAP);
         when(artist.getInventory().getItem(EquipmentSlot.HAND)).thenReturn(held);
         when(artist.hasPermission(PaintFeature.PAINT)).thenReturn(!reason.equals("permission"));
-        when(plugin.mayInteract(artist, frame, EquipmentSlot.HAND)).thenReturn(!reason.equals("protection"));
+        when(plugin.mayInteract(artist, frame)).thenReturn(!reason.equals("protection"));
         when(frame.isFixed()).thenReturn(reason.equals("fixed"));
         when(artist.getGameMode()).thenReturn(reason.equals("spectator") ? GameMode.SPECTATOR : GameMode.SURVIVAL);
         if (reason.equals("region")) plugin.flags = mock(GalleryFlags.class);
@@ -129,7 +128,7 @@ class PaintWorkflowTest {
             config.set(reason.equals("disabled") ? "painting.empty-map-in-frame" : "painting.enabled", false);
             GalleryTestPlugin.readSwitches(plugin, config);
         }
-        var click = reason.equals("probe") ? new ProtectionProbe(artist, frame)
+        PlayerInteractEntityEvent click = reason.equals("probe") ? new Probe(artist, frame)
                 : new PlayerInteractEntityEvent(artist, frame, EquipmentSlot.HAND);
         click.setCancelled(reason.equals("cancelled"));
         int before = paint.store.all().size();
@@ -208,5 +207,33 @@ class PaintWorkflowTest {
         paint.store.report(held, UUID.randomUUID(), "Viewer", "review", 1);
         assertEquals(ArtworkStore.Result.REVIEW_HOLD, paint.deleteOwn(artist, held));
         verify(lang).send(artist, "paint.review-hold", "name", "Held", "works", "Removable");
+    }
+
+    @Test void anArtworkFrameDeniesStrangersRealClicksAndProbesButOnlyTheClickShowsTheLine() {
+        Artwork a = create("Framed");
+        paint.store.bind(a, 77);
+        ItemFrame frame = mock(ItemFrame.class);
+        when(frame.getItem()).thenReturn(mock(ItemStack.class));
+        Player stranger = reporter();
+        try (var items = mockStatic(PaintItems.class, CALLS_REAL_METHODS)) {
+            items.when(() -> PaintItems.mapId(any())).thenReturn(77);
+            var click = new PlayerInteractEntityEvent(stranger, frame, EquipmentSlot.HAND);
+            paint.protectRotation(click);
+            assertTrue(click.isCancelled());
+            var probe = new Probe(stranger, frame);
+            paint.protectRotation(probe);
+            assertTrue(probe.isCancelled(), "another plugin's protection probe gets the same answer");
+            var own = new Probe(artist, frame);
+            paint.protectRotation(own);
+            assertFalse(own.isCancelled(), "the artist may use the frame");
+        }
+        verify(lang, times(1)).component(eq(stranger), eq("paint.frame-protected"), any(Object[].class));
+    }
+
+    /** A protection probe as Core fires it ({@code core.priority().probe()}): a right-click that is no real click. */
+    static final class Probe extends PlayerInteractEntityEvent implements Vystorm.vystorm_core._coreMethods.eventRegulator.ProtectionProbe {
+        Probe(org.bukkit.entity.Player player, org.bukkit.entity.Entity clicked) { super(player, clicked, EquipmentSlot.HAND); }
+        @Override public Kind probeKind() { return Kind.INTERACT_ENTITY; }
+        @Override public boolean allowed() { return !isCancelled(); }
     }
 }

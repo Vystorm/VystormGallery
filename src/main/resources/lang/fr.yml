@@ -560,6 +560,7 @@ paint:
   menu-review-lore: "<gray>Les œuvres signalées d'abord"
   menu-review-title: "Contrôle des œuvres ({count})"
   menu-review-empty: "<gray>Pas encore d'œuvre."
+  review-page: "<gray>Page {page} sur {pages} · /vgallery artworks review PAGE"
   menu-by: "<gray>par {artist}"
   menu-reports: "<gray>{count} signalements"
   menu-report-line: "<gray>{reporter} : {reason}"
