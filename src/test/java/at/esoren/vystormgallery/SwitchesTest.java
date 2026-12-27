@@ -45,7 +45,7 @@ import org.junit.jupiter.api.io.TempDir;
  * an old config.yml gains the new keys, and the placeholders resolve and are empty while their feature is off.
  */
 class SwitchesTest {
-    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn");
+    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn", "nl", "pl", "id", "ja", "ko", "tr", "vi", "el");
     private static final List<String> PLACEHOLDERS = List.of("album_found", "album_total", "album_groups_complete", "album_groups_rewarded",
             "exhibitions_owned", "exhibition_votes", "exhibitions_published", "touring");
     @TempDir Path dir;
@@ -230,7 +230,7 @@ class SwitchesTest {
     }
 
     @Test void givenEveryLanguage_whenRead_thenTheNeedsMessageNamesTheSwitch() {
-        for (String code : List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn"))
+        for (String code : List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn", "nl", "pl", "id", "ja", "ko", "tr", "vi", "el"))
             assertTrue(YamlConfiguration.loadConfiguration(new File("src/main/resources/lang/" + code + ".yml")).getString("feature-needs", "").matches(".*\\{name}.*\\{switch}.*"), code);
     }
 

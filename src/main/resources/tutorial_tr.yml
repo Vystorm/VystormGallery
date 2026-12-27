@@ -1,0 +1,13 @@
+title: 'Galeri'
+permission: vystormgallery.use
+pages:
+  - title: 'Motif seçmek'
+    text: |
+      Bir tabloya bak ve motif menüsünü açmak için /vgallery (ya da /gallery) yaz. Duvara uyan herhangi bir motif seç.
+  - title: 'Kilit ve slayt gösterisi'
+    text: |
+      Bir tabloyu kilitle ki yalnızca sen değiştirebilir veya kırabilesin. Slayt gösterisi motifleri kendiliğinden değiştirir, örneğin her 30 saniyede.
+  - title: 'Sergiler'
+    text: |
+      Tabloları başkalarının ziyaret edip oy verebileceği sergilerde topla.
+      Tüm komutları görmek için /vgallery help yaz.

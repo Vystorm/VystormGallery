@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 /** The rankings gallery:votes and gallery:paintings in Core's placeholders (Core 0.67.0). */
 class GalleryRankingsTest {
-    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn");
+    private static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn", "nl", "pl", "id", "ja", "ko", "tr", "vi", "el");
     private static final Plugin GALLERY = PlaceholderTesting.plugin("VystormGallery");
     private static final UUID ALEX = UUID.nameUUIDFromBytes("alex".getBytes()), SAM = UUID.nameUUIDFromBytes("sam".getBytes()),
             KIM = UUID.nameUUIDFromBytes("kim".getBytes());

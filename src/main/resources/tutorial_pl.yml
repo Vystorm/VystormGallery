@@ -1,0 +1,13 @@
+title: 'Galeria'
+permission: vystormgallery.use
+pages:
+  - title: 'Wybór motywu'
+    text: |
+      Spójrz na obraz i wpisz /vgallery (lub /gallery), aby otworzyć menu motywów. Wybierz dowolny motyw pasujący do ściany.
+  - title: 'Blokada i pokaz slajdów'
+    text: |
+      Zablokuj obraz, aby tylko Ty mógł go zmienić lub zniszczyć. Pokaz slajdów sam zmienia motywy, na przykład co 30 sekund.
+  - title: 'Wystawy'
+    text: |
+      Zbieraj obrazy w wystawy, które inni mogą odwiedzać i oceniać głosami.
+      Wpisz /vgallery help, aby zobaczyć wszystkie komendy.

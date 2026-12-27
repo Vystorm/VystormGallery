@@ -1,0 +1,13 @@
+title: 'Galeri'
+permission: vystormgallery.use
+pages:
+  - title: 'Memilih motif'
+    text: |
+      Lihat sebuah lukisan dan ketik /vgallery (atau /gallery) untuk membuka menu motif. Pilih motif mana pun yang cocok dengan dinding.
+  - title: 'Kunci dan tayangan slide'
+    text: |
+      Kunci lukisan agar hanya kamu yang bisa mengubah atau memecahkannya. Tayangan slide mengganti motif dengan sendirinya, misalnya setiap 30 detik.
+  - title: 'Pameran'
+    text: |
+      Kumpulkan lukisan ke dalam pameran yang bisa dikunjungi dan diberi suara oleh orang lain.
+      Ketik /vgallery help untuk melihat semua perintah.

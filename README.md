@@ -11,7 +11,7 @@
 - `/vgallery` opens a menu with every motif as a painting icon; click one to hang it; more than 54 motifs get pages, the current motif glints. `/vgallery random` picks a surprise, `/vgallery <motif>` hangs one by name.
 - Painting brush: sneak + right-click a painting with a brush to pick up its motif, right-click other paintings to apply it.
 - Favourite motifs: shift-click a motif in the motif menu to mark it; your favourites come first, with a star, in every motif menu.
-- Texts in eight languages (`lang/en.yml`, `de`, `fr`, `es`, `it`, `pt_br`, `ru` and `zh_cn`) through the Vystorm Core language system; `config.yml` is editable in game with `/vadmin config`.
+- Texts in sixteen languages (`lang/en.yml`, `de`, `fr`, `es`, `it`, `pt_br`, `ru`, `zh_cn`, `nl`, `pl`, `id`, `ja`, `ko`, `tr`, `vi` and `el`) through the Vystorm Core language system; `config.yml` is editable in game with `/vadmin config`.
 - Needs [Vystorm Core](https://www.spigotmc.org/resources/139848/) 0.91.0 or newer (free). What the build checks: Java 21 bytecode (`--release 21`), compiled against the Paper API 1.21.11 and, in `compat1206` and `test1206`, against Paper 1.20.6. Use the Java version your server needs. Tested on Paper and Purpur 26.2, Paper 1.20.6 and Spigot 26.2.
 
 ## Motif album (1.14.0)

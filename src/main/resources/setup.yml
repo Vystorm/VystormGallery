@@ -8,7 +8,15 @@
     "it": "Alcune scelte rapide per Vystorm Gallery. Il resto resta predefinito.",
     "pt_br": "Algumas escolhas rápidas para Vystorm Gallery. O resto fica no padrão.",
     "ru": "Несколько быстрых решений для Vystorm Gallery. Остальное останется по умолчанию.",
-    "zh_cn": "Vystorm Gallery 的几个快速选项，其余保持默认。"
+    "zh_cn": "Vystorm Gallery 的几个快速选项，其余保持默认。",
+    "nl": "Een paar snelle keuzes voor Vystorm Gallery. Al het andere blijft op de standaardwaarden.",
+    "pl": "Kilka szybkich wyborów dla Vystorm Gallery. Wszystko inne zostaje przy ustawieniach domyślnych.",
+    "id": "Beberapa pilihan cepat untuk Vystorm Gallery. Semua yang lain tetap pada nilai bawaan.",
+    "ja": "Vystorm Gallery のいくつかの簡単な選択です。それ以外は既定のままです。",
+    "ko": "Vystorm Gallery의 몇 가지 간단한 선택입니다. 나머지는 모두 기본값으로 유지됩니다.",
+    "tr": "Vystorm Gallery için birkaç hızlı seçim. Geri kalan her şey varsayılanlarında kalır.",
+    "vi": "Một vài lựa chọn nhanh cho Vystorm Gallery. Mọi thứ khác giữ nguyên mặc định.",
+    "el": "Μερικές γρήγορες επιλογές για το Vystorm Gallery. Όλα τα υπόλοιπα μένουν στις προεπιλογές τους."
   },
   "questions": [
     {
@@ -21,7 +29,15 @@
         "it": "I giocatori possono bloccare i quadri?",
         "pt_br": "Jogadores podem trancar pinturas?",
         "ru": "Разрешить запирать картины?",
-        "zh_cn": "允许玩家锁定画？"
+        "zh_cn": "允许玩家锁定画？",
+        "nl": "Spelers hun schilderijen laten vergrendelen?",
+        "pl": "Pozwolić graczom blokować swoje obrazy?",
+        "id": "Izinkan pemain mengunci lukisan mereka?",
+        "ja": "プレイヤーが自分の絵画をロックできるようにしますか?",
+        "ko": "플레이어가 자신의 그림을 잠글 수 있게 할까요?",
+        "tr": "Oyuncular tablolarını kilitleyebilsin mi?",
+        "vi": "Cho phép người chơi khóa tranh của họ?",
+        "el": "Να μπορούν οι παίκτες να κλειδώνουν τους πίνακές τους;"
       },
       "type": "choice",
       "recommended": "on",
@@ -36,7 +52,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:lock.enabled": true
@@ -52,7 +76,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:lock.enabled": false
@@ -70,7 +102,15 @@
         "it": "Attivare i quadri a diapositive?",
         "pt_br": "Ativar pinturas em slides?",
         "ru": "Включить картины-слайдшоу?",
-        "zh_cn": "启用幻灯片画？"
+        "zh_cn": "启用幻灯片画？",
+        "nl": "Diavoorstellingen op schilderijen inschakelen?",
+        "pl": "Włączyć pokazy slajdów na obrazach?",
+        "id": "Aktifkan lukisan tayangan slide?",
+        "ja": "絵画のスライドショーを有効にしますか?",
+        "ko": "그림 슬라이드쇼를 켤까요?",
+        "tr": "Tablolarda slayt gösterisi etkinleştirilsin mi?",
+        "vi": "Bật trình chiếu trên tranh?",
+        "el": "Ενεργοποίηση παρουσιάσεων σε πίνακες;"
       },
       "type": "choice",
       "recommended": "on",
@@ -85,7 +125,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:slideshow.enabled": true
@@ -101,7 +149,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:slideshow.enabled": false
@@ -119,7 +175,15 @@
         "it": "Consentire di copiare motivi col pennello?",
         "pt_br": "Permitir copiar motivos com pincel?",
         "ru": "Разрешить копировать сюжеты кистью?",
-        "zh_cn": "允许用刷子复制图案？"
+        "zh_cn": "允许用刷子复制图案？",
+        "nl": "Het kopiëren van motieven met een kwast toestaan?",
+        "pl": "Zezwolić na kopiowanie motywów pędzlem?",
+        "id": "Izinkan menyalin motif dengan kuas?",
+        "ja": "筆での絵柄コピーを許可しますか?",
+        "ko": "붓으로 도안 복사를 허용할까요?",
+        "tr": "Fırçayla motif kopyalamaya izin verilsin mi?",
+        "vi": "Cho phép sao chép họa tiết bằng cọ?",
+        "el": "Να επιτρέπεται η αντιγραφή μοτίβων με πινέλο;"
       },
       "type": "choice",
       "recommended": "on",
@@ -134,7 +198,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:brush": true
@@ -150,7 +222,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:brush": false
@@ -168,7 +248,15 @@
         "it": "Registrare i motivi raccolti?",
         "pt_br": "Registrar motivos coletados?",
         "ru": "Учитывать собранные мотивы?",
-        "zh_cn": "记录已收集的图案？"
+        "zh_cn": "记录已收集的图案？",
+        "nl": "Verzamelde motieven bijhouden?",
+        "pl": "Śledzić zebrane motywy?",
+        "id": "Lacak motif yang dikumpulkan?",
+        "ja": "集めた絵柄を記録しますか?",
+        "ko": "수집한 도안을 기록할까요?",
+        "tr": "Toplanan motifler izlensin mi?",
+        "vi": "Theo dõi các họa tiết đã sưu tầm?",
+        "el": "Καταγραφή των συλλεγμένων μοτίβων;"
       },
       "type": "choice",
       "recommended": "on",
@@ -183,7 +271,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:album.enabled": true
@@ -199,7 +295,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:album.enabled": false
@@ -217,7 +321,15 @@
         "it": "Premiare chi raccoglie tutti i motivi di una dimensione (album)?",
         "pt_br": "Recompensar quem coleta todos os motivos de um tamanho (álbum)?",
         "ru": "Награждать за сбор всех мотивов одного размера (альбом)?",
-        "zh_cn": "集齐某尺寸全部画作时给予奖励（画作图鉴）？"
+        "zh_cn": "集齐某尺寸全部画作时给予奖励（画作图鉴）？",
+        "nl": "Spelers belonen voor het verzamelen van elk schilderijmotief van een grootte (motievenalbum)?",
+        "pl": "Nagradzać graczy za zebranie każdego motywu obrazu danego rozmiaru (album motywów)?",
+        "id": "Beri hadiah pemain yang mengumpulkan setiap motif lukisan dalam satu ukuran (album motif)?",
+        "ja": "あるサイズの絵柄をすべて集めたプレイヤーに報酬を与えますか(絵柄アルバム)?",
+        "ko": "한 크기의 모든 그림 도안을 모은 플레이어에게 보상할까요(도안 앨범)?",
+        "tr": "Bir boyuttaki her tablo motifini toplayan oyuncular ödüllendirilsin mi (motif albümü)?",
+        "vi": "Thưởng người chơi khi sưu tầm đủ mọi họa tiết tranh của một kích thước (album họa tiết)?",
+        "el": "Ανταμοιβή των παικτών που συλλέγουν κάθε μοτίβο πίνακα ενός μεγέθους (άλμπουμ μοτίβων);"
       },
       "type": "choice",
       "recommended": "on",
@@ -232,7 +344,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:album.rewards-enabled": true
@@ -248,7 +368,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:album.rewards-enabled": false
@@ -266,7 +394,15 @@
         "it": "Come mostrare le mappe disegnate?",
         "pt_br": "Como exibir mapas desenhados?",
         "ru": "Как показывать нарисованные карты?",
-        "zh_cn": "如何展示手绘地图？"
+        "zh_cn": "如何展示手绘地图？",
+        "nl": "Hoe moeten met de hand getekende kaarten worden getoond?",
+        "pl": "Jak mają być wyświetlane mapy rysowane ręcznie?",
+        "id": "Bagaimana peta gambar tangan harus ditampilkan?",
+        "ja": "手描きの地図をどう表示しますか?",
+        "ko": "손으로 그린 지도를 어떻게 표시할까요?",
+        "tr": "Elle çizilmiş haritalar nasıl gösterilsin?",
+        "vi": "Bản đồ vẽ tay nên được hiển thị thế nào?",
+        "el": "Πώς να εμφανίζονται οι χάρτες ζωγραφισμένοι στο χέρι;"
       },
       "type": "choice",
       "recommended": "immediate",
@@ -281,7 +417,15 @@
             "it": "Subito",
             "pt_br": "Imediatamente",
             "ru": "Сразу",
-            "zh_cn": "立即展示"
+            "zh_cn": "立即展示",
+            "nl": "Direct",
+            "pl": "Natychmiast",
+            "id": "Langsung",
+            "ja": "すぐに表示",
+            "ko": "즉시",
+            "tr": "Hemen",
+            "vi": "Ngay lập tức",
+            "el": "Αμέσως"
           },
           "set": {
             "config.yml:painting.enabled": true,
@@ -298,7 +442,15 @@
             "it": "Dopo approvazione",
             "pt_br": "Após aprovação",
             "ru": "После проверки",
-            "zh_cn": "审核后展示"
+            "zh_cn": "审核后展示",
+            "nl": "Na goedkeuring door de staf",
+            "pl": "Po zatwierdzeniu przez personel",
+            "id": "Setelah disetujui staf",
+            "ja": "スタッフの承認後",
+            "ko": "직원 승인 후",
+            "tr": "Yetkili onayından sonra",
+            "vi": "Sau khi nhân viên duyệt",
+            "el": "Μετά την έγκριση του προσωπικού"
           },
           "set": {
             "config.yml:painting.enabled": true,
@@ -315,7 +467,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:painting.enabled": false,
@@ -334,7 +494,15 @@
         "it": "Consentire le visite guidate delle mostre (ricompensa finale)?",
         "pt_br": "Permitir visitas guiadas por exposições (recompensa no fim)?",
         "ru": "Разрешить экскурсии по выставкам (награда в конце)?",
-        "zh_cn": "允许展览导览（完成有奖励）？"
+        "zh_cn": "允许展览导览（完成有奖励）？",
+        "nl": "Rondleidingen door tentoonstellingen toestaan (beloning bij afronden)?",
+        "pl": "Zezwolić na wycieczki z przewodnikiem po wystawach (nagroda za ukończenie)?",
+        "id": "Izinkan tur berpemandu melalui pameran (hadiah selesai)?",
+        "ja": "展覧会のガイドツアーを許可しますか(完走報酬)?",
+        "ko": "전시회 가이드 투어를 허용할까요(완주 보상)?",
+        "tr": "Sergilerde rehberli turlara izin verilsin mi (bitirme ödülü)?",
+        "vi": "Cho phép tham quan có hướng dẫn qua các triển lãm (thưởng khi hoàn thành)?",
+        "el": "Να επιτρέπονται ξεναγήσεις στις εκθέσεις (ανταμοιβή ολοκλήρωσης);"
       },
       "type": "choice",
       "recommended": "on",
@@ -349,7 +517,15 @@
             "it": "Attivo",
             "pt_br": "Ligado",
             "ru": "Вкл.",
-            "zh_cn": "开启"
+            "zh_cn": "开启",
+            "nl": "Aan",
+            "pl": "Wł.",
+            "id": "Aktif",
+            "ja": "オン",
+            "ko": "켜짐",
+            "tr": "Açık",
+            "vi": "Bật",
+            "el": "Ενεργό"
           },
           "set": {
             "config.yml:tours.enabled": true
@@ -365,7 +541,15 @@
             "it": "Disattivo",
             "pt_br": "Desligado",
             "ru": "Выкл.",
-            "zh_cn": "关闭"
+            "zh_cn": "关闭",
+            "nl": "Uit",
+            "pl": "Wył.",
+            "id": "Mati",
+            "ja": "オフ",
+            "ko": "꺼짐",
+            "tr": "Kapalı",
+            "vi": "Tắt",
+            "el": "Ανενεργό"
           },
           "set": {
             "config.yml:tours.enabled": false

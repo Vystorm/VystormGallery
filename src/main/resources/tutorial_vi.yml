@@ -1,0 +1,13 @@
+title: 'Phòng tranh'
+permission: vystormgallery.use
+pages:
+  - title: 'Chọn họa tiết'
+    text: |
+      Nhìn vào một bức tranh và gõ /vgallery (hoặc /gallery) để mở menu họa tiết. Chọn bất kỳ họa tiết nào vừa với tường.
+  - title: 'Khóa và trình chiếu'
+    text: |
+      Khóa một bức tranh để chỉ bạn đổi hoặc phá được. Trình chiếu tự đổi họa tiết, ví dụ mỗi 30 giây.
+  - title: 'Triển lãm'
+    text: |
+      Gom tranh vào các cuộc triển lãm để người khác ghé thăm và bình chọn.
+      Gõ /vgallery help để xem mọi lệnh.

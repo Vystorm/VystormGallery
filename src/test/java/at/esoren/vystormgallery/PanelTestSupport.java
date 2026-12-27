@@ -8,7 +8,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 
 final class PanelTestSupport {
-    static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn");
+    static final List<String> LANGUAGES = List.of("en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn", "nl", "pl", "id", "ja", "ko", "tr", "vi", "el");
     static PanelContext context(Player player, String code) throws Exception {
         Map<String, String> files = new HashMap<>();
         for (String language : LANGUAGES) try (var in = PanelTestSupport.class.getResourceAsStream("/lang/" + language + ".yml")) {

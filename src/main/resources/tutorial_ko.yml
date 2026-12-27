@@ -1,0 +1,13 @@
+title: '갤러리'
+permission: vystormgallery.use
+pages:
+  - title: '도안 선택'
+    text: |
+      그림을 바라보고 /vgallery(또는 /gallery)를 입력하면 도안 메뉴가 열립니다. 벽에 맞는 도안을 고르세요.
+  - title: '잠금과 슬라이드쇼'
+    text: |
+      그림을 잠그면 나만 바꾸거나 부술 수 있습니다. 슬라이드쇼는 예를 들어 30초마다 도안을 저절로 바꿉니다.
+  - title: '전시회'
+    text: |
+      그림을 전시회로 모으면 다른 사람이 방문하고 투표할 수 있습니다.
+      /vgallery help를 입력하면 모든 명령어를 볼 수 있습니다.

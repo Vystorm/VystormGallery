@@ -19,7 +19,7 @@ class StatusLinesLangTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn"})
+    @ValueSource(strings = {"en", "de", "fr", "es", "it", "pt_br", "ru", "zh_cn", "nl", "pl", "id", "ja", "ko", "tr", "vi", "el"})
     void givenStatusKeys_whenRendered_thenSameAsTheFormerLiterals(String name) throws IOException {
         Lang lang = bundle(name);
         for (String state : new String[] {"✓", "✗"}) {

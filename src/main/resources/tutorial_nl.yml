@@ -1,0 +1,13 @@
+title: 'Galerij'
+permission: vystormgallery.use
+pages:
+  - title: 'Een motief kiezen'
+    text: |
+      Kijk naar een schilderij en typ /vgallery (of /gallery) om het motievenmenu te openen. Kies een motief dat bij de muur past.
+  - title: 'Vergrendelen en diavoorstelling'
+    text: |
+      Vergrendel een schilderij zodat alleen jij het kunt wijzigen of breken. Een diavoorstelling wisselt vanzelf van motief, bijvoorbeeld elke 30 seconden.
+  - title: 'Tentoonstellingen'
+    text: |
+      Verzamel schilderijen in tentoonstellingen die anderen kunnen bezoeken en waarop ze kunnen stemmen.
+      Typ /vgallery help om alle commando's te zien.
